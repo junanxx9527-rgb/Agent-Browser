@@ -1,0 +1,249 @@
+{
+  "id": "case-win-codex-plugin-list-ui-hang",
+  "title": "Codex Windows task switching freezes for 5-17 seconds after an update because plugin enumeration and a native serialport module block the desktop client",
+  "summary": "After Codex desktop updated to 26.707.12708.0, clicking conversations in the left sidebar, scrolling, or focusing the window caused five-to-seventeen-second freezes and repeated 'ChatGPT (Not Responding)' states. Performance mode did not materially help and settled CPU/GPU utilization was low. Local logs showed repeated plugin/list requests averaging about 6.7 seconds, 28 sandbox-owned openai-bundled.staging directories, a failing Work Louder @serialport/bindings-cpp native module, and recurring MoAppCrash events with Visual C++ delay-load exception 0xC06D007F. Moving the MSIX package to the system AppX volume repaired bundled-runtime copy failures, and quarantining stale staging directories removed ACL pollution, but neither alone fixed interaction latency. The verified workaround was to back up config, fully exit Codex once, use the official CLI to disable the stable plugins and apps features, and restart. plugin/list fell from 12 calls per startup to zero, serialport errors and new crash events stopped, and sidebar switching became responsive. Existing plugin files were retained so the workaround remains reversible.",
+  "problem_fingerprints": [
+    "ChatGPT (Not Responding) while the Codex desktop window is greyed out",
+    "Clicking a task in the left sidebar freezes the UI for about 5-7 seconds",
+    "Scrolling or clicking inside a conversation intermittently stops responding",
+    "Performance or Beast mode does not materially improve the new regression",
+    "Codex desktop recently updated to 26.707.12708.0",
+    "AppServerConnection method=plugin/list durationMs between 3000 and 17000",
+    "openai-bundled.staging-* directories owned by CodexSandboxOffline",
+    "serialport.node DLL initialization routine failed",
+    "@worklouder/device-kit-oai",
+    "MoAppCrash StackHash_0000 exception 0xC06D007F PCH_84",
+    "Visual C++ delay-load ERROR_PROC_NOT_FOUND 127",
+    "bundled_executable_relocation_failed or copyfile UNKNOWN from WindowsApps",
+    "CPU and GPU are not saturated during the freeze"
+  ],
+  "environment": {
+    "os": "Windows 11",
+    "shell": "PowerShell",
+    "tool": "Codex desktop app",
+    "tags": [
+      "windows",
+      "codex",
+      "chatgpt-desktop",
+      "electron",
+      "plugins",
+      "apps",
+      "plugin-list",
+      "serialport",
+      "msix",
+      "appx",
+      "ui-hang"
+    ]
+  },
+  "branches": [
+    {
+      "id": "separate-ui-blocking-from-resource-saturation",
+      "title": "Prove whether the regression is UI-thread blocking rather than insufficient CPU or GPU performance",
+      "risk": "read_only",
+      "evidence": [
+        "The title bar explicitly shows ChatGPT (Not Responding), which means the Windows message loop missed responsiveness checks.",
+        "The main process may report Responding=True between freezes, so one settled sample cannot disprove intermittent hangs.",
+        "Low CPU/GPU utilization plus no improvement in Performance mode routes away from thermal or compute saturation."
+      ],
+      "steps": [
+        "Record the exact time of a sidebar click that freezes the UI.",
+        "Sample ChatGPT process Responding state repeatedly rather than once.",
+        "Check Application Error and Windows Error Reporting events near the recorded time.",
+        "Capture short-window CPU/GPU utilization only to rule resource saturation in or out."
+      ],
+      "verify": [
+        {
+          "command": "Get-Process ChatGPT -ErrorAction SilentlyContinue | Select-Object Id,CPU,Responding,StartTime,Path",
+          "expected": "The active Codex processes and intermittent message-loop state are recorded without assuming cumulative CPU time is current load."
+        },
+        {
+          "command": "Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-15)} | Where-Object {$_.ProviderName -in @('Application Error','Windows Error Reporting') -and $_.Message -match 'ChatGPT.exe|OpenAI.Codex'}",
+          "expected": "Crash or hang events can be correlated with the user's interaction time."
+        }
+      ]
+    },
+    {
+      "id": "measure-plugin-list-latency",
+      "title": "Measure plugin/list latency in the current Codex desktop log",
+      "risk": "read_only",
+      "evidence": [
+        "In the verified incident, plugin/list ran 12 times during startup and task interaction.",
+        "The measured average was about 6676 ms and the maximum was about 16999 ms.",
+        "The measured duration matched the user's five-to-seven-second sidebar freezes."
+      ],
+      "steps": [
+        "Identify the current main ChatGPT PID and its t0 desktop log.",
+        "Extract durationMs only from lines whose method is plugin/list.",
+        "Compare call count, average, and maximum before and after each intervention.",
+        "Do not infer causality from plugin cache size alone; use request timing."
+      ],
+      "verify": [
+        {
+          "command": "$log=Get-ChildItem \"$env:LOCALAPPDATA\\Codex\\Logs\" -Recurse -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1; Get-Content $log.FullName | Select-String 'durationMs=\\d+.*method=plugin/list'",
+          "expected": "Each plugin/list request and its duration are visible for before/after comparison."
+        }
+      ]
+    },
+    {
+      "id": "inspect-native-delay-load-failure",
+      "title": "Correlate 0xC06D007F with the failing serialport native module without patching the signed package",
+      "risk": "read_only",
+      "evidence": [
+        "The local Visual C++ delayimp.h defines VcppException and WinError.h defines ERROR_PROC_NOT_FOUND as 127, matching the 0x7F suffix.",
+        "Codex logged a DLL initialization failure for @serialport/bindings-cpp/build/Release/serialport.node under @worklouder/device-kit-oai.",
+        "The same native module loaded from a normal user directory under the bundled Node runtime, narrowing the failure to the Electron/MSIX loading path rather than a defective serial driver."
+      ],
+      "steps": [
+        "Read Application Error events and preserve the exact exception code, process ID, and package version.",
+        "Search the current desktop log for serialport.node and DLL initialization errors.",
+        "Use dumpbin imports/exports or a crash dump only when exact native dependency proof is needed.",
+        "Do not modify or replace files inside the signed WindowsApps package as a workaround."
+      ],
+      "verify": [
+        {
+          "command": "Select-String -Path '<current-codex-log>' -Pattern 'serialport.node|DLL initialization routine failed' -Context 1,3",
+          "expected": "The native failure is attributed to a concrete packaged module rather than to cloud inference or generic CPU load."
+        }
+      ]
+    },
+    {
+      "id": "repair-appx-relocation-if-present",
+      "title": "Move Codex to the system AppX volume only when bundled executable relocation or protected-copy failures are present",
+      "risk": "system_config",
+      "evidence": [
+        "A C:\\Program Files\\WindowsApps path can be a projection or junction while the package physically runs from D:\\WindowsApps.",
+        "The verified incident logged bundled_executable_relocation_failed and copyfile UNKNOWN for codex.exe, rg.exe, and the bundled Node runtime.",
+        "After Move-AppxPackage targeted the system volume, the package directory was no longer a junction and a 341 MB codex.exe copy test succeeded."
+      ],
+      "steps": [
+        "Back up diagnostic logs and record the active package full name.",
+        "Inspect the process path, package directory LinkType, and AppX volumes; do not trust InstallLocation alone.",
+        "With user confirmation, fully exit Codex once and call Move-AppxPackage for the package full name and system AppX volume.",
+        "Restart and confirm relocation/copy errors are zero before proceeding.",
+        "Treat this as a secondary repair: it may fix runtime extraction without fixing plugin/list UI latency."
+      ],
+      "verify": [
+        {
+          "command": "Get-Item '<system-WindowsApps-Codex-package>' -Force | Select-Object FullName,Attributes,LinkType,Target",
+          "expected": "The system-volume package path is a physical directory rather than a junction to another AppX volume."
+        },
+        {
+          "command": "Select-String -Path '<current-codex-log>' -Pattern 'relocation_failed|copyfile.+UNKNOWN'",
+          "expected": "No bundled executable relocation or protected-copy failures remain after migration."
+        }
+      ]
+    },
+    {
+      "id": "quarantine-sandbox-staging",
+      "title": "Quarantine sandbox-owned openai-bundled staging directories without deleting the canonical marketplace",
+      "risk": "system_config",
+      "evidence": [
+        "The verified profile contained 28 openai-bundled.staging-* directories accumulated across failed plugin sync attempts.",
+        "Move-Item failed on .codex-plugin files because they were owned by the CodexSandboxOffline account.",
+        "Taking ownership only of exact staging paths and moving them to a dated backup reduced the staging count to zero."
+      ],
+      "steps": [
+        "Fully exit Codex only after telling the user that the current conversation will briefly close.",
+        "Enumerate only directories directly under .codex/.tmp/bundled-marketplaces whose names match openai-bundled.staging-*.",
+        "Create a dated backup outside .codex before changing ACLs.",
+        "If access is denied, take ownership and grant the current user rights only for the matched staging directories.",
+        "Move matched directories to backup; never move the canonical openai-bundled directory."
+      ],
+      "verify": [
+        {
+          "command": "@(Get-ChildItem \"$env:USERPROFILE\\.codex\\.tmp\\bundled-marketplaces\" -Directory -Force | Where-Object Name -Like 'openai-bundled.staging-*').Count",
+          "expected": "The active staging directory count is zero and the same number of directories exists in the dated backup."
+        }
+      ]
+    },
+    {
+      "id": "disable-plugins-apps-workaround",
+      "title": "Use the official CLI to disable plugins and apps as a reversible compatibility workaround",
+      "risk": "local_config",
+      "evidence": [
+        "Moving the AppX package and cleaning staging directories did not eliminate plugin/list latency by themselves.",
+        "The official CLI exposed stable plugins and apps feature flags.",
+        "After both flags were disabled with Codex fully exited, plugin/list dropped from 12 calls to zero, serialport errors stopped, crash events stopped, and the user confirmed the UI no longer lagged."
+      ],
+      "steps": [
+        "Explain that plugin and Apps capabilities will be temporarily unavailable while ordinary conversations and code tasks remain available.",
+        "Back up config.toml to a dated path.",
+        "Fully exit Codex once; writing flags while it is running may be overwritten by stale in-memory configuration.",
+        "Run codex features disable plugins and codex features disable apps using the bundled official CLI.",
+        "Read back codex features list and require both flags to report false before restarting.",
+        "Preserve plugin files and caches so the workaround is reversible after a client update."
+      ],
+      "verify": [
+        {
+          "command": "codex features list | Select-String '^apps\\s|^plugins\\s'",
+          "expected": "Both apps and plugins report false after the desktop process has exited and before it restarts."
+        }
+      ]
+    },
+    {
+      "id": "verify-interaction-and-crash-regression",
+      "title": "Verify the exact user interaction, request timing, and Windows crash channels",
+      "risk": "read_only",
+      "evidence": [
+        "A one-time Responding=True snapshot previously produced a false sense of resolution.",
+        "The final verified test combined user confirmation, 20 repeated response samples, plugin/list count, and new Application Error count.",
+        "The user confirmed sidebar switching and conversation scrolling no longer lagged."
+      ],
+      "steps": [
+        "Ask the user to click three-to-five sidebar tasks and scroll inside conversations.",
+        "During the interaction, sample the main process Responding state repeatedly for at least 30-40 seconds.",
+        "Recalculate plugin/list count and maximum duration from only the new process log.",
+        "Count new ChatGPT.exe Application Error events since the workaround start time.",
+        "Do not mark the workflow successful until the user confirms the original interaction is smooth."
+      ],
+      "verify": [
+        {
+          "command": "Get-Process ChatGPT -ErrorAction SilentlyContinue | Where-Object Path | Select-Object Id,Responding,CPU,StartTime",
+          "expected": "The main process remains responsive across repeated samples while the user switches tasks."
+        },
+        {
+          "command": "Select-String -Path '<new-process-log>' -Pattern 'method=plugin/list|serialport.node|relocation_failed'",
+          "expected": "plugin/list count is zero and no new native serialport or relocation errors occur."
+        }
+      ]
+    },
+    {
+      "id": "rollback-after-client-fix",
+      "title": "Restore plugin capabilities only after a newer client passes an A/B test",
+      "risk": "local_config",
+      "evidence": [
+        "The workaround intentionally trades plugin and Apps capabilities for desktop responsiveness.",
+        "All plugin files and a pre-change config backup remain available.",
+        "Re-enabling before the client fixes task-switch enumeration may immediately restore the freeze."
+      ],
+      "steps": [
+        "After a Codex desktop update, record the new package version.",
+        "Enable plugins and apps with the official CLI during a planned restart.",
+        "Repeat the sidebar, plugin/list, serialport, and crash-event verification.",
+        "If latency or crashes return, disable both flags again and retain the evidence for a vendor report."
+      ],
+      "verify": [
+        {
+          "command": "codex features enable plugins; codex features enable apps",
+          "expected": "Capabilities are restored only for a controlled A/B test, with the disable commands ready as rollback."
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "codex",
+    "windows",
+    "electron",
+    "ui-freeze",
+    "not-responding",
+    "plugins",
+    "apps",
+    "plugin-list",
+    "serialport",
+    "worklouder",
+    "msix",
+    "appx",
+    "c06d007f"
+  ],
+  "status": "verified-local"
+}

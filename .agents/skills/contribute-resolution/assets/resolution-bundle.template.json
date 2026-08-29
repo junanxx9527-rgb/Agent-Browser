@@ -1,0 +1,64 @@
+{
+  "bundle_version": "1.0",
+  "id": "resolution-YYYYMMDD-short-slug",
+  "title": "Short problem and outcome",
+  "contribution_type": "diagnostic_insight",
+  "publication_status": "local_draft",
+  "target": {},
+  "problem": {
+    "statement": "What failed, under which observable condition",
+    "symptoms": [],
+    "problem_fingerprints": [],
+    "impact": ""
+  },
+  "environment": {
+    "os": null,
+    "os_version": null,
+    "architecture": null,
+    "shell": null,
+    "tool": null,
+    "tool_version": null,
+    "runtime": null,
+    "tags": [],
+    "attributes": {},
+    "unknown_fields": []
+  },
+  "reproduction": {
+    "reproducible": null,
+    "frequency": "unknown",
+    "steps": [],
+    "baseline_evidence_refs": []
+  },
+  "investigation": {
+    "hypotheses": [],
+    "observations": [],
+    "failed_attempts": []
+  },
+  "proof": {
+    "claim": "Conditional, evidence-bounded claim",
+    "proof_level": "self_reported",
+    "confidence": "low",
+    "preconditions": [],
+    "before": [{"statement": "Original symptom observed", "evidence_refs": ["e-before"]}],
+    "intervention": [{"statement": "Relevant change made", "evidence_refs": ["e-change"]}],
+    "after": [{"statement": "Observed state after change", "evidence_refs": ["e-after"]}],
+    "verification_runs": [{"id": "run-1", "status": "partial", "workflow_version": null, "expected": "Original symptom no longer occurs", "actual": "Record the observed result", "evidence_refs": ["e-after"]}],
+    "claims": [],
+    "alternative_hypotheses": [],
+    "limitations": ["Not yet independently reproduced"],
+    "rollback_result": null
+  },
+  "evidence_artifacts": [
+    {"id": "e-before", "type": "other", "summary": "Redacted baseline observation", "source": "local observation", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "e-change", "type": "other", "summary": "Redacted intervention record", "source": "local observation", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "e-after", "type": "other", "summary": "Redacted verification observation", "source": "local observation", "collected_at": null, "sha256": null, "redaction_status": "reviewed"}
+  ],
+  "insights": [
+    {"id": "insight-1", "type": "diagnostic_pattern", "statement": "A bounded diagnostic idea", "evidence_refs": ["e-before"], "applicability": [], "auto_execute": false}
+  ],
+  "risk": {"notes": []},
+  "privacy": {"scope": "local", "redaction_status": "reviewed", "removed_fields": []},
+  "consent": {"confirmed": false, "preview_digest": null, "confirmed_by": null, "confirmed_at": null},
+  "provenance": {"agent": "unknown", "agent_version": null, "source": "agent-session", "authenticated_principal": null}
+}
+

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/guardian-screening-outcome-aggregate.schema.json",
+  "title": "Guardian Privacy-Safe Screening Outcome Aggregate",
+  "description": "Count-only confusion-matrix feedback for one non-identifying evaluation batch. Raw user, device, host, or subject lists are forbidden.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "evaluation_id",
+    "recommendation_id",
+    "cohort_id",
+    "window",
+    "evidence_source",
+    "counts"
+  ],
+  "properties": {
+    "schema_version": {"const": "guardian.screening-outcome-aggregate.v1"},
+    "evaluation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "description": "Stable non-identifying batch id used only to prevent duplicate counting."
+    },
+    "recommendation_id": {"type": "string", "minLength": 1},
+    "cohort_id": {"type": "string", "minLength": 1},
+    "window": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": {"type": "string", "format": "date-time"},
+        "end": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": false
+    },
+    "evidence_source": {
+      "type": "object",
+      "required": ["type", "selection_method", "reviewer_count", "consent_scope"],
+      "properties": {
+        "type": {
+          "enum": [
+            "human_review",
+            "controlled_reproduction",
+            "support_followup",
+            "longitudinal_guardian_verification",
+            "external_audit"
+          ]
+        },
+        "selection_method": {
+          "enum": [
+            "random_cohort",
+            "stratified_cohort",
+            "incident_followup",
+            "controlled_benchmark"
+          ]
+        },
+        "reviewer_count": {"type": "integer", "minimum": 1},
+        "consent_scope": {"enum": ["local_only", "team_aggregate", "public_aggregate"]}
+      },
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "screened_subject_count",
+        "true_positive_count",
+        "false_positive_count",
+        "true_negative_count",
+        "false_negative_count",
+        "inconclusive_count"
+      ],
+      "properties": {
+        "screened_subject_count": {"type": "integer", "minimum": 1},
+        "true_positive_count": {"type": "integer", "minimum": 0},
+        "false_positive_count": {"type": "integer", "minimum": 0},
+        "true_negative_count": {"type": "integer", "minimum": 0},
+        "false_negative_count": {"type": "integer", "minimum": 0},
+        "inconclusive_count": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

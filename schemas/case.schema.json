@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/case.schema.json",
+  "title": "Agent Browser Case",
+  "type": "object",
+  "required": ["id", "title", "summary", "problem_fingerprints", "environment", "branches"],
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "summary": {"type": "string"},
+    "problem_fingerprints": {"type": "array", "items": {"type": "string"}},
+    "environment": {"$ref": "#/$defs/environment"},
+    "branches": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/branch"}
+    },
+    "tags": {"type": "array", "items": {"type": "string"}},
+    "status": {"type": "string"}
+  },
+  "$defs": {
+    "environment": {
+      "type": "object",
+      "properties": {
+        "os": {"type": ["string", "null"]},
+        "shell": {"type": ["string", "null"]},
+        "tool": {"type": ["string", "null"]},
+        "tags": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "branch": {
+      "type": "object",
+      "required": ["id", "title", "risk", "evidence", "steps", "verify"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "risk": {"type": "string"},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "steps": {"type": "array", "items": {"type": "string"}},
+        "verify": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["command", "expected"],
+            "properties": {
+              "command": {"type": "string"},
+              "expected": {"type": "string"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

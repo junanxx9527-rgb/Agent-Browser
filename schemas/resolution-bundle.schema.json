@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "resolution-bundle.schema.json",
+  "title": "Agent Browser Resolution Bundle",
+  "type": "object",
+  "required": [
+    "bundle_version",
+    "id",
+    "title",
+    "contribution_type",
+    "problem",
+    "environment",
+    "investigation",
+    "proof",
+    "evidence_artifacts",
+    "privacy",
+    "consent",
+    "provenance"
+  ],
+  "properties": {
+    "bundle_version": {"const": "1.0"},
+    "id": {"type": "string", "minLength": 1},
+    "title": {"type": "string", "minLength": 1},
+    "contribution_type": {
+      "enum": ["execution_report", "workflow_patch", "new_workflow", "diagnostic_insight"]
+    },
+    "publication_status": {"enum": ["local_draft", "pending_review", "published", "rejected", "deprecated"]},
+    "target": {
+      "type": "object",
+      "properties": {
+        "case_id": {"type": "string"},
+        "workflow_id": {"type": "string"},
+        "workflow_version": {"type": "integer", "minimum": 1},
+        "base_version": {"type": "integer", "minimum": 1},
+        "base_digest": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "problem": {
+      "type": "object",
+      "required": ["statement", "symptoms", "problem_fingerprints"],
+      "properties": {
+        "statement": {"type": "string"},
+        "symptoms": {"type": "array", "items": {"type": "string"}},
+        "problem_fingerprints": {"type": "array", "items": {"type": "string"}},
+        "impact": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "os": {"type": ["string", "null"]},
+        "os_version": {"type": ["string", "null"]},
+        "architecture": {"type": ["string", "null"]},
+        "shell": {"type": ["string", "null"]},
+        "tool": {"type": ["string", "null"]},
+        "tool_version": {"type": ["string", "null"]},
+        "runtime": {"type": ["string", "null"]},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "attributes": {"type": "object"},
+        "unknown_fields": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "reproduction": {
+      "type": "object",
+      "properties": {
+        "reproducible": {"type": ["boolean", "null"]},
+        "frequency": {"type": "string"},
+        "steps": {"type": "array", "items": {"type": "string"}},
+        "baseline_evidence_refs": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "investigation": {
+      "type": "object",
+      "required": ["hypotheses", "observations", "failed_attempts"],
+      "properties": {
+        "hypotheses": {"type": "array", "items": {"type": "object"}},
+        "observations": {"type": "array", "items": {"type": "object"}},
+        "failed_attempts": {"type": "array", "items": {"type": "object"}}
+      },
+      "additionalProperties": true
+    },
+    "problem_case": {"type": "object"},
+    "workflow": {"type": "object"},
+    "workflow_ref": {
+      "type": "object",
+      "properties": {
+        "workflow_id": {"type": "string"},
+        "version": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": true
+    },
+    "workflow_patch": {"type": "object"},
+    "execution_report": {"type": "object"},
+    "proof": {"$ref": "resolution-proof.schema.json"},
+    "evidence_artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "summary", "redaction_status"],
+        "properties": {
+          "id": {"type": "string"},
+          "type": {"enum": ["metric", "log", "command_output", "user_acceptance", "file_digest", "screenshot", "trace", "other"]},
+          "summary": {"type": "string"},
+          "source": {"type": "string"},
+          "collected_at": {"type": ["string", "null"]},
+          "sha256": {"type": ["string", "null"]},
+          "redaction_status": {"enum": ["not_needed", "redacted", "reviewed"]}
+        },
+        "additionalProperties": true
+      }
+    },
+    "insights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "statement", "evidence_refs", "auto_execute"],
+        "properties": {
+          "id": {"type": "string"},
+          "type": {"enum": ["mechanism_claim", "diagnostic_pattern", "intervention_pattern", "verification_pattern", "negative_result"]},
+          "statement": {"type": "string"},
+          "evidence_refs": {"type": "array", "items": {"type": "string"}},
+          "applicability": {"type": "array", "items": {"type": "string"}},
+          "auto_execute": {"const": false}
+        },
+        "additionalProperties": true
+      }
+    },
+    "risk": {"type": "object"},
+    "privacy": {
+      "type": "object",
+      "required": ["scope", "redaction_status"],
+      "properties": {
+        "scope": {"enum": ["local", "private", "team", "public"]},
+        "redaction_status": {"enum": ["not_needed", "redacted", "reviewed"]},
+        "removed_fields": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "consent": {
+      "type": "object",
+      "properties": {
+        "confirmed": {"type": "boolean"},
+        "preview_digest": {"type": ["string", "null"]},
+        "confirmed_by": {"type": ["string", "null"]},
+        "confirmed_at": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["agent", "source"],
+      "properties": {
+        "agent": {"type": "string"},
+        "agent_version": {"type": ["string", "null"]},
+        "source": {"type": "string"},
+        "authenticated_principal": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "contribution_type": {"enum": ["execution_report", "workflow_patch", "new_workflow"]}
+        },
+        "required": ["contribution_type"]
+      },
+      "then": {
+        "properties": {
+          "proof": {
+            "properties": {
+              "before": {"minItems": 1},
+              "intervention": {"minItems": 1},
+              "after": {"minItems": 1},
+              "verification_runs": {
+                "minItems": 1,
+                "contains": {
+                  "type": "object",
+                  "properties": {"status": {"const": "passed"}},
+                  "required": ["status"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"contribution_type": {"const": "execution_report"}},
+        "required": ["contribution_type"]
+      },
+      "then": {"required": ["execution_report"]}
+    },
+    {
+      "if": {
+        "properties": {"contribution_type": {"const": "workflow_patch"}},
+        "required": ["contribution_type"]
+      },
+      "then": {"required": ["workflow_patch"]}
+    },
+    {
+      "if": {
+        "properties": {"contribution_type": {"const": "diagnostic_insight"}},
+        "required": ["contribution_type"]
+      },
+      "then": {"required": ["insights"]}
+    }
+  ],
+  "additionalProperties": true
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/execution-report.schema.json",
+  "title": "Workflow Execution Report",
+  "type": "object",
+  "required": ["status"],
+  "properties": {
+    "workflow_version": {"type": ["integer", "null"], "minimum": 1},
+    "workflow_version_id": {"type": ["string", "null"]},
+    "reporter": {"type": "string"},
+    "status": {
+      "type": "string",
+      "enum": ["success", "failure", "partial", "blocked", "resolved", "failed"]
+    },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "os": {"type": "string"},
+        "shell": {"type": "string"},
+        "tool": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {"type": "string"},
+          {
+            "type": "object",
+            "properties": {
+              "node_id": {"type": "string"},
+              "status": {"type": "string"},
+              "evidence": {"type": "array", "items": {"type": "string"}}
+            },
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "token_usage": {
+      "type": "object",
+      "description": "Agent-provided token metrics. Known keys include baseline_estimate, baseline_tokens, without_workflow, actual_total, actual_tokens, after_workflow, workflow_tokens and tokens_used.",
+      "additionalProperties": {"type": "number"}
+    },
+    "token_saved_estimate": {"type": "integer", "minimum": 0}
+  },
+  "additionalProperties": true
+}

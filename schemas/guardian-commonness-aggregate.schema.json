@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/guardian-commonness-aggregate.schema.json",
+  "title": "Guardian Privacy-Safe Commonness Aggregate",
+  "description": "Count-only cohort aggregate. Raw user, device, host, or subject identifier lists are forbidden.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "problem_id",
+    "risk_class",
+    "cohort",
+    "window",
+    "eligible_subject_count",
+    "deduplicated_affected_subject_count",
+    "channel_counts"
+  ],
+  "properties": {
+    "schema_version": {"const": "guardian.commonness-aggregate.v1"},
+    "problem_id": {"type": "string", "minLength": 1},
+    "risk_class": {
+      "enum": ["irreversible", "common_high_risk", "recurring", "common"]
+    },
+    "cohort": {
+      "type": "object",
+      "required": ["id", "selector"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "selector": {
+          "type": "object",
+          "description": "Non-identifying applicability fields such as OS, application version, hardware class, and exposure.",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean", "null"]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "window": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": {"type": "string", "format": "date-time"},
+        "end": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": false
+    },
+    "eligible_subject_count": {"type": "integer", "minimum": 0},
+    "deduplicated_affected_subject_count": {"type": "integer", "minimum": 0},
+    "channel_counts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    },
+    "previous_window": {
+      "type": "object",
+      "required": ["eligible_subject_count", "deduplicated_affected_subject_count"],
+      "properties": {
+        "eligible_subject_count": {"type": "integer", "minimum": 0},
+        "deduplicated_affected_subject_count": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "recurrence": {
+      "type": "object",
+      "properties": {
+        "resolved_episode_count": {"type": "integer", "minimum": 0},
+        "recurring_episode_count": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

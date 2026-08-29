@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/guardian-commonness-assessment.schema.json",
+  "title": "Guardian Commonness Assessment",
+  "type": "object",
+  "required": [
+    "problem_id",
+    "risk_class",
+    "cohort_id",
+    "state",
+    "eligible_subject_count",
+    "affected_subject_count",
+    "affected_ratio",
+    "prevalence_lower_bound",
+    "prevalence_upper_bound",
+    "confidence",
+    "reasons"
+  ],
+  "properties": {
+    "problem_id": {"type": "string"},
+    "risk_class": {
+      "enum": ["irreversible", "common_high_risk", "recurring", "common"]
+    },
+    "cohort_id": {"type": "string"},
+    "cohort_selector": {"type": "object"},
+    "window_start": {"type": ["string", "null"]},
+    "window_end": {"type": ["string", "null"]},
+    "state": {
+      "enum": ["insufficient_data", "observed", "emerging", "common", "widespread"]
+    },
+    "eligible_subject_count": {"type": "integer", "minimum": 0},
+    "affected_subject_count": {"type": "integer", "minimum": 0},
+    "unaffected_subject_count": {"type": "integer", "minimum": 0},
+    "affected_ratio": {"type": "number", "minimum": 0, "maximum": 1},
+    "prevalence_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
+    "prevalence_upper_bound": {"type": "number", "minimum": 0, "maximum": 1},
+    "previous_affected_ratio": {"type": ["number", "null"]},
+    "growth_percentage_points": {"type": ["number", "null"]},
+    "channel_counts": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "channel_ratios": {"type": "object", "additionalProperties": {"type": "number"}},
+    "channel_lower_bounds": {"type": "object", "additionalProperties": {"type": "number"}},
+    "independent_channel_count": {"type": "integer", "minimum": 0},
+    "direct_channel_count": {"type": "integer", "minimum": 0},
+    "strong_proxy_channel_count": {"type": "integer", "minimum": 0},
+    "recurrence_count": {"type": "integer", "minimum": 0},
+    "resolved_episode_count": {"type": "integer", "minimum": 0},
+    "recurrence_ratio": {"type": ["number", "null"]},
+    "recurrence_lower_bound": {"type": ["number", "null"]},
+    "privacy_suppressed": {"type": "boolean"},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "is_common": {"type": "boolean"},
+    "reasons": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

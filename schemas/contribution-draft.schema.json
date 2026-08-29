@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/contribution-draft.schema.json",
+  "title": "Agent Browser Contribution Draft",
+  "type": "object",
+  "required": ["title", "environment", "observed_error", "evidence", "steps", "verification", "risk"],
+  "properties": {
+    "title": {"type": "string"},
+    "environment": {"type": "object"},
+    "observed_error": {"type": "string"},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "steps": {"type": "array", "items": {"type": "string"}},
+    "verification": {"type": "array", "items": {"type": "string"}},
+    "risk": {"type": "string"},
+    "redaction_notes": {"type": "array", "items": {"type": "string"}}
+  }
+}

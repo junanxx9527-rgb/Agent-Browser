@@ -1,0 +1,22 @@
+[Unit]
+Description=Agent Browser web and API service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/agent-browser
+EnvironmentFile=/opt/agent-browser/.env
+ExecStart=/usr/bin/python3 /opt/agent-browser/scripts/run_server.py --host 127.0.0.1 --port 8765
+Restart=always
+RestartSec=3
+User=agent-browser
+Group=agent-browser
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/agent-browser/contributions /opt/agent-browser/data
+
+[Install]
+WantedBy=multi-user.target

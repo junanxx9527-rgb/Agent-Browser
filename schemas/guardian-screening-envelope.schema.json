@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/guardian-screening-envelope.schema.json",
+  "title": "Guardian Signed Shadow Screening Envelope",
+  "description": "Signed, expiring, single-nonce shadow recommendation. It never grants dispatch, automatic execution, or system-change authority.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "recommendation_id",
+    "assessment_id",
+    "problem_id",
+    "risk_class",
+    "cohort",
+    "detector",
+    "decision",
+    "policy",
+    "issued_at",
+    "not_before",
+    "expires_at",
+    "nonce",
+    "mode",
+    "authorization",
+    "signing"
+  ],
+  "properties": {
+    "schema_version": {"const": "guardian.screening-envelope.v1"},
+    "id": {"type": "string", "minLength": 1},
+    "recommendation_id": {"type": "string", "minLength": 1},
+    "assessment_id": {"type": "string", "minLength": 1},
+    "problem_id": {"type": "string", "minLength": 1},
+    "risk_class": {"enum": ["irreversible", "common_high_risk", "recurring", "common"]},
+    "cohort": {
+      "type": "object",
+      "required": ["id", "selector"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "selector": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "detector": {
+      "type": "object",
+      "required": ["id", "version", "read_only", "estimated_cost"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "read_only": {"const": true},
+        "estimated_cost": {"enum": ["low", "medium", "high"]}
+      },
+      "additionalProperties": false
+    },
+    "decision": {
+      "type": "object",
+      "required": ["recommended", "assessment_state", "reasons"],
+      "properties": {
+        "recommended": {"const": true},
+        "assessment_state": {"enum": ["insufficient_data", "observed", "emerging", "common", "widespread"]},
+        "reasons": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "required": ["intensity", "cooldown_hours", "max_runs"],
+      "properties": {
+        "intensity": {"enum": ["watch", "opportunistic", "scheduled", "urgent"]},
+        "cooldown_hours": {"type": "integer", "minimum": 1},
+        "max_runs": {"const": 1}
+      },
+      "additionalProperties": false
+    },
+    "issued_at": {"type": "string", "format": "date-time"},
+    "not_before": {"type": "string", "format": "date-time"},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "nonce": {"type": "string", "minLength": 32},
+    "mode": {"const": "shadow"},
+    "authorization": {
+      "type": "object",
+      "required": ["dispatch", "automatic_execution", "system_changes"],
+      "properties": {
+        "dispatch": {"const": false},
+        "automatic_execution": {"const": false},
+        "system_changes": {"const": false}
+      },
+      "additionalProperties": false
+    },
+    "signing": {
+      "type": "object",
+      "required": ["algorithm", "key_id", "signed_digest", "signature"],
+      "properties": {
+        "algorithm": {"const": "HMAC-SHA256"},
+        "key_id": {"type": "string", "minLength": 1},
+        "signed_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "signature": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

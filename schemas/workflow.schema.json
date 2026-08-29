@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/workflow.schema.json",
+  "title": "Agent Browser Workflow Graph",
+  "type": "object",
+  "required": ["id", "case_id", "title", "entry_node_id", "nodes", "edges", "version", "visibility"],
+  "properties": {
+    "id": {"type": "string"},
+    "case_id": {"type": "string"},
+    "title": {"type": "string"},
+    "entry_node_id": {"type": "string"},
+    "version": {"type": "integer", "minimum": 1},
+    "visibility": {"enum": ["public", "private", "team"]},
+    "required_capabilities": {
+      "type": "array",
+      "items": {"enum": ["read_env", "read_files", "run_commands", "write_files", "network", "system_config"]}
+    },
+    "default_policy": {
+      "type": "object",
+      "properties": {
+        "auto_run_max_risk": {"type": "string"},
+        "require_confirmation_from": {"type": "string"}
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/node"}
+    },
+    "edges": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/edge"}
+    }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["id", "type", "title", "risk", "requires_user_confirmation"],
+      "properties": {
+        "id": {"type": "string"},
+        "type": {"enum": ["task", "diagnose", "decision", "action", "verify", "rollback", "note"]},
+        "title": {"type": "string"},
+        "intent": {"type": "string"},
+        "inputs": {"type": "array", "items": {"type": "string"}},
+        "commands": {"type": "array", "items": {"type": "string"}},
+        "expected_evidence": {"type": "array", "items": {"type": "string"}},
+        "risk": {"enum": ["read_only", "local_config", "system_config", "destructive", "remote_execution", "unknown"]},
+        "requires_user_confirmation": {"type": "boolean"},
+        "timeout_seconds": {"type": "integer", "minimum": 0},
+        "success_criteria": {"type": "array", "items": {"type": "string"}},
+        "failure_capture": {"type": "array", "items": {"type": "string"}},
+        "privacy_notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["id", "source_id", "target_id", "condition_type", "priority"],
+      "properties": {
+        "id": {"type": "string"},
+        "source_id": {"type": "string"},
+        "target_id": {"type": "string"},
+        "label": {"type": "string"},
+        "condition_type": {
+          "enum": [
+            "always",
+            "evidence_contains",
+            "exit_code_equals",
+            "file_exists",
+            "env_var_equals",
+            "port_owned_by_process",
+            "manual_choice",
+            "model_judgement"
+          ]
+        },
+        "condition": {"type": "object"},
+        "priority": {"type": "integer"},
+        "on_failure": {"type": "boolean"},
+        "owner_user_id": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

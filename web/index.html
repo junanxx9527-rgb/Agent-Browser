@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Browser</title>
+  <link rel="stylesheet" href="/web/styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">Agent Browser / Agent Brokerage</div>
+        <h1 data-i18n="appTitle">Agent 工作流交换台</h1>
+      </div>
+      <div class="top-actions">
+        <div class="mode-switch" role="tablist" aria-label="view mode">
+          <button class="mode active" data-mode="human" data-i18n="modeHuman">人类</button>
+          <button class="mode" data-mode="agent" data-i18n="modeAgent">智能体</button>
+        </div>
+        <div class="language-switch" role="group" aria-label="Language">
+          <button class="language active" data-lang="zh">中文</button>
+          <button class="language" data-lang="en">English</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="layout-grid">
+      <aside class="panel search-panel">
+        <div class="panel-head">
+          <h2 data-i18n="queryTitle">查询</h2>
+          <span id="health" class="status-pill" data-i18n="checking">检查中</span>
+        </div>
+        <label class="field-label" for="queryText" data-i18n="problemText">问题文本</label>
+        <textarea id="queryText" rows="6">ShellExecuteExW 1223 HTTP_PROXY 127.0.0.1:7897 proxy</textarea>
+
+        <div class="field-grid">
+          <label>
+            <span data-i18n="osLabel">操作系统</span>
+            <input id="envOs" value="Windows" />
+          </label>
+          <label>
+            <span data-i18n="toolLabel">工具</span>
+            <input id="envTool" value="Codex" />
+          </label>
+          <label>
+            <span data-i18n="tagsLabel">标签</span>
+            <input id="envTags" value="proxy,sandbox" />
+          </label>
+        </div>
+
+        <button id="runQuery" class="primary-btn" data-i18n="queryWorkflow">查询工作流</button>
+
+        <div class="section-title" data-i18n="matchingCases">匹配案例</div>
+        <div id="matches" class="match-list"></div>
+        <div class="section-title" data-i18n="queryGuidance">诊断启发</div>
+        <div id="guidance" class="guidance-list"></div>
+        <div class="section-title" data-i18n="proofDetail">证明详情</div>
+        <pre id="proofDetail" class="code-box compact-code" data-i18n="selectProof">选择一条启发以读取证据链</pre>
+      </aside>
+
+      <section class="panel graph-panel">
+        <div class="panel-head">
+          <div>
+            <h2 id="workflowTitle" data-i18n="workflowGraph">工作流图谱</h2>
+            <p id="workflowMeta" class="muted" data-i18n="waitingQuery">等待查询结果</p>
+          </div>
+          <button id="refreshWorkflow" class="ghost-btn" data-i18n="refresh">刷新</button>
+        </div>
+        <div id="graphCanvas" class="graph-canvas"></div>
+      </section>
+
+      <aside class="panel detail-panel">
+        <div class="section-title guardian-heading" data-i18n="guardianTitle">Guardian 主动风险守护</div>
+        <div class="guardian-posture" data-i18n="guardianPosture">只读观察 · 影子推荐 · 不自动修复</div>
+        <div class="inline-actions">
+          <button id="runGuardianCheck" class="ghost-btn guardian-primary" data-i18n="runGuardianCheck">运行只读检查</button>
+          <button id="refreshGuardian" class="ghost-btn" data-i18n="refreshGuardian">刷新守护视图</button>
+        </div>
+        <div id="guardianPanel" class="guardian-panel" aria-live="polite"></div>
+
+        <div class="panel-head">
+          <h2 data-i18n="executionPlan">执行计划</h2>
+          <button id="planWorkflow" class="ghost-btn" data-i18n="planButton">规划</button>
+        </div>
+        <div class="capability-row">
+          <label><input type="checkbox" value="read_env" checked /> <span data-i18n="capReadEnv">读取环境</span></label>
+          <label><input type="checkbox" value="run_commands" checked /> <span data-i18n="capRunCommands">运行命令</span></label>
+          <label><input type="checkbox" value="write_files" /> <span data-i18n="capWriteFiles">写入文件</span></label>
+        </div>
+        <div id="plan" class="plan-box"></div>
+
+        <div class="section-title" data-i18n="trustScore">可信度</div>
+        <div id="trustScore" class="trust-card"></div>
+        <div class="inline-actions">
+          <button id="reportSuccess" class="ghost-btn" data-i18n="recordSuccess">记录成功</button>
+          <button id="refreshReports" class="ghost-btn" data-i18n="refreshReports">刷新报告</button>
+        </div>
+        <div id="executionReports" class="report-list"></div>
+
+        <div class="section-title" data-i18n="versionTimeline">版本时间线</div>
+        <div id="workflowVersions" class="version-list"></div>
+
+        <div class="section-title" data-i18n="rollbackRequests">恢复请求</div>
+        <div id="rollbackRequests" class="rollback-request-list"></div>
+        <div class="section-title" data-i18n="patchReview">补丁审核</div>
+        <div class="inline-actions">
+          <button id="submitPatch" class="ghost-btn" data-i18n="submitSamplePatch">提交样例补丁</button>
+          <button id="refreshPatches" class="ghost-btn" data-i18n="refreshPatches">刷新补丁</button>
+        </div>
+        <div class="inline-actions">
+          <button id="batchApprovePatches" class="ghost-btn" data-i18n="batchApprove">批量通过</button>
+          <button id="batchRejectPatches" class="ghost-btn" data-i18n="batchReject">批量驳回</button>
+        </div>
+        <div id="workflowPatches" class="patch-list"></div>
+        <div id="patchDetail" class="patch-detail"></div>
+
+        <div class="section-title" data-i18n="candidateSubmissions">候选提交</div>
+        <div class="inline-actions">
+          <button id="submitWorkflow" class="ghost-btn" data-i18n="submitCandidate">提交候选</button>
+          <button id="refreshSubmissions" class="ghost-btn" data-i18n="refreshQueue">刷新队列</button>
+        </div>
+        <div id="submissions" class="submission-list"></div>
+
+        <div class="section-title" data-i18n="resolutionReview">Resolution 审核</div>
+        <div class="inline-actions">
+          <button id="refreshResolutions" class="ghost-btn" data-i18n="refreshResolutions">刷新 Resolution</button>
+          <button id="showContributionProtocol" class="ghost-btn" data-i18n="contributionProtocol">贡献协议</button>
+        </div>
+        <div id="resolutionContributions" class="resolution-list"></div>
+        <div id="resolutionDetail" class="resolution-detail"></div>
+
+        <div class="section-title" id="agentAccess" data-i18n="agentAccess">Agent 接入</div>
+        <div class="access-card">
+          <label>
+            <span data-i18n="adminApiKey">管理员 API Key</span>
+            <input id="adminApiKey" type="password" autocomplete="off" placeholder="ab_..." />
+          </label>
+          <div class="field-grid compact-grid">
+            <label>
+              <span data-i18n="keyName">Key 名称</span>
+              <input id="apiKeyName" value="local-agent" />
+            </label>
+            <label>
+              <span data-i18n="keyOwner">Owner</span>
+              <input id="apiKeyOwner" value="web-ui" />
+            </label>
+          </div>
+          <div class="scope-grid" aria-label="API key scopes">
+            <label><input type="checkbox" value="query:read" checked /> query:read</label>
+            <label><input type="checkbox" value="workflow:read" checked /> workflow:read</label>
+            <label><input type="checkbox" value="draft:write" checked /> draft:write</label>
+            <label><input type="checkbox" value="contribution:write" checked /> contribution:write</label>
+            <label><input type="checkbox" value="submission:write" checked /> submission:write</label>
+            <label><input type="checkbox" value="patch:write" checked /> patch:write</label>
+            <label><input type="checkbox" value="review:write" checked /> review:write</label>
+            <label><input type="checkbox" value="report:write" checked /> report:write</label>
+            <label><input type="checkbox" value="audit:read" checked /> audit:read</label>
+            <label><input type="checkbox" value="guardian:read" checked /> guardian:read</label>
+            <label><input type="checkbox" value="guardian:run" checked /> guardian:run</label>
+            <label><input type="checkbox" value="guardian:aggregate" checked /> guardian:aggregate</label>
+            <label><input type="checkbox" value="guardian:sign" /> guardian:sign</label>
+          </div>
+          <div class="inline-actions">
+            <button id="createApiKey" class="ghost-btn" data-i18n="createKey">创建 Key</button>
+            <button id="refreshApiKeys" class="ghost-btn" data-i18n="refreshKeys">刷新 Key</button>
+          </div>
+          <div id="createdApiKey" class="secret-box"></div>
+          <div class="agent-key-test">
+            <label>
+              <span data-i18n="agentApiKey">Agent API Key</span>
+              <input id="agentApiKey" type="password" autocomplete="off" placeholder="ab_..." />
+            </label>
+            <button id="testAgentKey" class="ghost-btn" data-i18n="testAgentKey">测试 Key</button>
+          </div>
+          <div id="agentKeyStatus" class="connection-box"></div>
+          <div id="apiKeys" class="api-key-list"></div>
+          <div class="section-title" data-i18n="mcpConfig">MCP 配置</div>
+          <pre id="mcpConfig" class="code-box compact-code"></pre>
+        </div>
+        <div class="section-title" data-i18n="auditLogs">审计记录</div>
+        <div class="audit-controls">
+          <label>
+            <span data-i18n="typeLabel">类型</span>
+            <select id="auditTargetType">
+              <option value="workflow" data-i18n="workflowValue">工作流</option>
+              <option value="workflow_patch" data-i18n="workflowPatchValue">工作流补丁</option>
+              <option value="submission" data-i18n="submissionValue">候选提交</option>
+              <option value="resolution_contribution" data-i18n="resolutionValue">Resolution 投稿</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="targetId">目标 ID</span>
+            <input id="auditTargetId" value="" />
+          </label>
+          <button id="refreshAuditLogs" class="ghost-btn compact" data-i18n="refresh">刷新</button>
+        </div>
+        <div id="auditLogs" class="audit-list-box"></div>
+        <div class="section-title" data-i18n="agentManifest">Agent 清单</div>
+        <pre id="manifest" class="code-box"></pre>
+      </aside>
+    </section>
+  </main>
+  <script src="/web/app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,63 @@
+{
+  "id": "case-win-shellexecuteexw-1223-proxy-7897",
+  "title": "Codex Windows sandbox helper fails with ShellExecuteExW 1223 when proxy points to 127.0.0.1:7897",
+  "summary": "When Codex file helpers or sandbox setup fail with ShellExecuteExW 1223, check whether HTTP_PROXY or HTTPS_PROXY points to 127.0.0.1:7897 and whether that port is owned by Clash Verge / verge-mihomo.",
+  "problem_fingerprints": [
+    "ShellExecuteExW 1223",
+    "orchestrator_helper_launch_canceled",
+    "stored_ports=[7897], desired_ports=[]",
+    "127.0.0.1:7897",
+    "verge-mihomo"
+  ],
+  "environment": {
+    "os": "Windows",
+    "shell": "PowerShell",
+    "tool": "Codex",
+    "tags": ["windows", "codex", "proxy", "sandbox", "clash-verge"]
+  },
+  "branches": [
+    {
+      "id": "diagnose-proxy-env",
+      "title": "Inspect proxy environment and local proxy process",
+      "risk": "read_only",
+      "evidence": [
+        "HTTP_PROXY or HTTPS_PROXY is set to http://127.0.0.1:7897",
+        "verge-mihomo or Clash Verge is running",
+        "sandbox helper failure mentions ShellExecuteExW 1223"
+      ],
+      "steps": [
+        "Check HTTP_PROXY and HTTPS_PROXY in the current process environment.",
+        "Check whether port 7897 is associated with Clash Verge / verge-mihomo.",
+        "Inspect setup_marker.json if available and verify proxy_ports is not being written back unexpectedly."
+      ],
+      "verify": [
+        {
+          "command": "Get-ChildItem Env:HTTP_PROXY,Env:HTTPS_PROXY -ErrorAction SilentlyContinue",
+          "expected": "Proxy variables are visible and can be excluded or cleared for the affected backend process."
+        }
+      ]
+    },
+    {
+      "id": "exclude-upstream-proxy",
+      "title": "Exclude proxy env from sandbox helper backend",
+      "risk": "configuration_change",
+      "evidence": [
+        "The failure repeats only when the backend sees proxy variables",
+        "New backend config keeps desired proxy_ports empty"
+      ],
+      "steps": [
+        "Exclude HTTP_PROXY and HTTPS_PROXY from the backend environment used by the sandbox helper.",
+        "Disable upstream proxy for this backend if the configuration supports it.",
+        "Restart or reload the backend and confirm proxy_ports remains an empty array."
+      ],
+      "verify": [
+        {
+          "command": "Re-run the previously failing file helper operation.",
+          "expected": "The helper launches normally and no longer reports ShellExecuteExW 1223."
+        }
+      ]
+    }
+  ],
+  "tags": ["codex", "windows", "proxy", "sandbox"],
+  "status": "verified-local"
+}

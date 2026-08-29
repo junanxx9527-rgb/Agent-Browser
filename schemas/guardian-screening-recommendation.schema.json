@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/guardian-screening-recommendation.schema.json",
+  "title": "Guardian Screening Recommendation",
+  "type": "object",
+  "required": [
+    "problem_id",
+    "risk_class",
+    "recommended",
+    "intensity",
+    "assessment_state",
+    "detector_id",
+    "detector_version",
+    "read_only",
+    "estimated_cost",
+    "cooldown_hours",
+    "reasons"
+  ],
+  "properties": {
+    "problem_id": {"type": "string"},
+    "risk_class": {
+      "enum": ["irreversible", "common_high_risk", "recurring", "common"]
+    },
+    "recommended": {"type": "boolean"},
+    "intensity": {"enum": ["watch", "opportunistic", "scheduled", "urgent"]},
+    "assessment_state": {
+      "enum": ["insufficient_data", "observed", "emerging", "common", "widespread"]
+    },
+    "detector_id": {"type": "string", "minLength": 1},
+    "detector_version": {"type": "string", "minLength": 1},
+    "read_only": {"type": "boolean"},
+    "estimated_cost": {"enum": ["low", "medium", "high"]},
+    "cooldown_hours": {"type": "integer", "minimum": 1},
+    "expires_at": {"type": ["string", "null"]},
+    "reasons": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

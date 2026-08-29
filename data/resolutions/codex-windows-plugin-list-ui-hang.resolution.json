@@ -1,0 +1,87 @@
+{
+  "bundle_version": "1.0",
+  "id": "resolution-win-codex-plugin-list-ui-hang-v1",
+  "title": "Codex Windows interaction freezes caused by blocking plugin enumeration",
+  "contribution_type": "new_workflow",
+  "publication_status": "published",
+  "target": {"case_id": "case-win-codex-plugin-list-ui-hang"},
+  "problem": {
+    "statement": "Switching tasks or scrolling in Codex Desktop on Windows intermittently blocked the UI for several seconds after an update.",
+    "symptoms": ["window reported Not Responding", "sidebar interaction paused for several seconds", "performance mode did not materially help"],
+    "problem_fingerprints": ["plugin/list calls aligned with the freeze duration", "native serialport module errors", "low settled CPU and GPU utilization"],
+    "impact": "Routine task navigation was unreliable."
+  },
+  "environment": {
+    "os": "Windows 11",
+    "os_version": null,
+    "architecture": null,
+    "shell": "PowerShell",
+    "tool": "Codex desktop app",
+    "tool_version": null,
+    "runtime": "Electron desktop client",
+    "tags": ["windows", "codex", "plugins", "plugin-list", "ui-hang", "serialport"],
+    "attributes": {"installation": "AppX package"},
+    "unknown_fields": ["exact hardware model"]
+  },
+  "reproduction": {
+    "reproducible": true,
+    "frequency": "intermittent during task switching and startup",
+    "steps": ["Start the desktop client", "Switch among several sidebar tasks", "Correlate interaction timestamps with current-process plugin enumeration durations"],
+    "baseline_evidence_refs": ["plugin-before"]
+  },
+  "investigation": {
+    "hypotheses": [
+      {"hypothesis": "compute saturation", "result": "not_supported"},
+      {"hypothesis": "protected-package relocation faults were the primary latency cause", "result": "not_supported"},
+      {"hypothesis": "blocking plugin enumeration was on the interaction path", "result": "supported"}
+    ],
+    "observations": [
+      {"statement": "Twelve plugin enumeration calls averaged about 6.7 seconds and peaked near 17 seconds.", "evidence_refs": ["plugin-before"]},
+      {"statement": "Native module and crash-channel errors co-occurred with plugin loading.", "evidence_refs": ["native-before"]}
+    ],
+    "failed_attempts": [
+      {"attempt": "Move the package to the system AppX volume", "result": "fixed relocation failures but not interaction latency", "evidence_refs": ["secondary-repairs"]},
+      {"attempt": "Quarantine stale staging directories", "result": "removed ACL pollution but not interaction latency", "evidence_refs": ["secondary-repairs"]}
+    ]
+  },
+  "workflow_ref": {"workflow_id": "workflow-win-codex-plugin-list-ui-hang", "version": 1},
+  "proof": {
+    "claim": "On the observed Windows environment, disabling the stable plugins and apps features during a full client restart removed plugin enumeration from the interaction path and resolved the measured task-switch freeze; this does not prove that every Codex UI freeze has the same cause.",
+    "proof_level": "instrumented_local",
+    "confidence": "high",
+    "preconditions": ["freeze duration correlates with plugin/list timing", "plugins and apps features are enabled", "the user accepts temporary loss of those capabilities"],
+    "before": [
+      {"statement": "The current process made twelve plugin/list calls with multi-second durations matching the reported freeze.", "evidence_refs": ["plugin-before"]},
+      {"statement": "Serialport initialization and new crash-channel errors were present.", "evidence_refs": ["native-before"]}
+    ],
+    "intervention": [{"statement": "Back up configuration, fully exit the client, disable plugins and apps with the official CLI, then restart.", "evidence_refs": ["feature-change"]}],
+    "after": [{"statement": "The new process made zero plugin/list calls, no new serialport or crash errors appeared, and the original interactions were responsive.", "evidence_refs": ["plugin-after", "user-acceptance"]}],
+    "verification_runs": [{"id": "interaction-retest-1", "status": "passed", "workflow_version": 1, "expected": "Repeated task switching remains responsive with no plugin/list activity or new native errors", "actual": "Repeated responsiveness samples passed; plugin/list count was zero; user confirmed the original symptom was gone", "evidence_refs": ["plugin-after", "user-acceptance"]}],
+    "claims": [{"id": "claim-plugin-path", "statement": "Plugin enumeration was a necessary part of the observed freeze path after the update.", "scope": {"environment": "observed Windows client"}, "reasoning": "Timing correlation, elimination of the calls, and disappearance of the exact original symptom form a bounded before/intervention/after chain.", "evidence_refs": ["plugin-before", "plugin-after", "user-acceptance"], "counterevidence": [], "confidence": "high"}],
+    "alternative_hypotheses": [
+      {"hypothesis": "Insufficient CPU or GPU performance", "result": "not_supported", "reason": "Settled utilization was low and performance mode did not materially improve the regression.", "evidence_refs": ["resource-observation"]},
+      {"hypothesis": "Package relocation and staging ACL faults alone caused the freeze", "result": "not_supported", "reason": "Repairing both secondary faults did not remove interaction latency.", "evidence_refs": ["secondary-repairs"]}
+    ],
+    "limitations": ["Verified on one local environment", "The workaround disables plugin and apps capabilities", "A later client version requires a controlled re-enable A/B test"],
+    "rollback_result": "Plugin files were retained; the flags can be re-enabled for a controlled test."
+  },
+  "evidence_artifacts": [
+    {"id": "plugin-before", "type": "metric", "summary": "Current-process log contained twelve plugin enumeration calls averaging about 6.7 seconds and peaking near 17 seconds.", "source": "redacted local log summary", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "native-before", "type": "log", "summary": "Redacted logs linked a native serialport initialization failure and new crash-channel events to plugin loading.", "source": "redacted local log summary", "collected_at": null, "sha256": null, "redaction_status": "redacted"},
+    {"id": "resource-observation", "type": "metric", "summary": "Settled CPU and GPU were not saturated and performance mode did not materially change the symptom.", "source": "local measurement summary", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "secondary-repairs", "type": "other", "summary": "Package relocation and staging cleanup repaired secondary faults without removing the task-switch latency.", "source": "local A/B notes", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "feature-change", "type": "command_output", "summary": "Official feature-list readback showed plugins and apps disabled after a full exit.", "source": "redacted command summary", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "plugin-after", "type": "metric", "summary": "New-process plugin enumeration count was zero and no new native or crash-channel errors were observed during the test window.", "source": "redacted local log summary", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "user-acceptance", "type": "user_acceptance", "summary": "The user confirmed sidebar switching and conversation scrolling no longer lagged.", "source": "user acceptance", "collected_at": null, "sha256": null, "redaction_status": "reviewed"}
+  ],
+  "insights": [
+    {"id": "plugin-timing-correlation", "type": "diagnostic_pattern", "statement": "For intermittent desktop UI hangs, correlate the exact user-interaction timestamp with per-method IPC duration rather than relying on a settled Responding flag or total CPU use.", "evidence_refs": ["plugin-before", "resource-observation"], "applicability": ["Electron desktop clients", "intermittent UI blocking"], "auto_execute": false},
+    {"id": "secondary-fix-negative", "type": "negative_result", "statement": "Repairing real package relocation and staging ACL faults may still leave the primary interaction latency unchanged; verify the original symptom after every repair.", "evidence_refs": ["secondary-repairs"], "applicability": ["multi-cause incidents"], "auto_execute": false},
+    {"id": "original-interaction-verification", "type": "verification_pattern", "statement": "A UI-freeze fix should retest the original click or scroll sequence while also measuring the suspected blocking request and new crash events.", "evidence_refs": ["plugin-after", "user-acceptance"], "applicability": ["desktop responsiveness regressions"], "auto_execute": false}
+  ],
+  "risk": {"notes": ["Feature disablement is reversible but removes plugin capabilities until restored."]},
+  "privacy": {"scope": "public", "redaction_status": "reviewed", "removed_fields": ["user paths", "raw log paths", "host-specific identifiers"]},
+  "consent": {"confirmed": true, "preview_digest": null, "confirmed_by": "existing-public-case-migration", "confirmed_at": null},
+  "provenance": {"agent": "Agent Browser case migration", "agent_version": null, "source": "verified local case converted to Resolution Bundle", "authenticated_principal": null}
+}
+

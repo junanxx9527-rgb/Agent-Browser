@@ -1,0 +1,828 @@
+{
+  "id": "workflow-win-codex-stutter-wallpaper-240hz",
+  "case_id": "case-win-codex-stutter-wallpaper-240hz",
+  "title": "Diagnose and fix Codex Windows stutter caused by combined foreground rendering, dynamic wallpaper, high refresh rate, stale GPU caches, or proxy state",
+  "entry_node_id": "task-root",
+  "version": 1,
+  "visibility": "public",
+  "required_capabilities": [
+    "read_env",
+    "read_files",
+    "run_commands",
+    "write_files",
+    "system_config"
+  ],
+  "default_policy": {
+    "auto_run_max_risk": "read_only",
+    "require_confirmation_from": "local_config"
+  },
+  "nodes": [
+    {
+      "id": "task-root",
+      "type": "task",
+      "title": "Restore smooth Codex operation without misattributing cloud inference to local CPU load",
+      "intent": "Separate CPU saturation, graphics composition, background overlap, client-state, proxy, and thermal branches before changing system configuration.",
+      "inputs": [
+        "symptom_description",
+        "environment_summary",
+        "whether_performance_mode_helps"
+      ],
+      "commands": [],
+      "expected_evidence": [],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": [
+        "The workflow begins with measurement rather than a speculative hardware or model diagnosis."
+      ],
+      "failure_capture": [
+        "Record whether lag affects only Codex, all applications, or only a particular power mode."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "diagnose-process-cpu",
+      "type": "diagnose",
+      "title": "Measure short-window per-process CPU utilization",
+      "intent": "Use deltas rather than cumulative CPU time to identify processes consuming CPU while the symptom is present.",
+      "inputs": [],
+      "commands": [
+        "$n=[Environment]::ProcessorCount; $a=Get-Process | Select-Object Id,ProcessName,CPU; Start-Sleep -Seconds 5; $b=Get-Process | Select-Object Id,ProcessName,CPU; $rows=foreach($x in $b){$old=$a|Where-Object Id -eq $x.Id|Select-Object -First 1;if($old -and $null-ne $x.CPU -and $null-ne $old.CPU){[pscustomobject]@{Process=$x.ProcessName;Id=$x.Id;CPU_Pct=[math]::Round((($x.CPU-$old.CPU)/5/$n*100),2)}}}; $rows | Sort-Object CPU_Pct -Descending | Select-Object -First 20"
+      ],
+      "expected_evidence": [
+        "ChatGPT, codex, dwm, wallpaper32, or another process is identified with a normalized short-window CPU percentage."
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 20,
+      "success_criteria": [
+        "A five-second CPU attribution sample is captured."
+      ],
+      "failure_capture": [
+        "Capture PowerShell errors and fall back to Get-Process cumulative CPU only with an explicit limitation note."
+      ],
+      "privacy_notes": [
+        "Process names may reveal locally installed applications."
+      ]
+    },
+    {
+      "id": "diagnose-gpu-engines",
+      "type": "diagnose",
+      "title": "Attribute GPU engine load and record settled NVIDIA state",
+      "intent": "Identify video-decode, 3D, copy, Codex, DWM, and background-rendering contributors.",
+      "inputs": [],
+      "commands": [
+        "Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 1 -MaxSamples 3",
+        "nvidia-smi --query-gpu=temperature.gpu,utilization.gpu,power.draw,pstate --format=csv,noheader"
+      ],
+      "expected_evidence": [
+        "GPU engine instance names contain process IDs that can be mapped to ChatGPT, dwm, wallpaper32, or other processes.",
+        "A settled GPU utilization, temperature, power, and pstate sample is recorded."
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 20,
+      "success_criteria": [
+        "The primary graphics contributors are identified or ruled out."
+      ],
+      "failure_capture": [
+        "Capture invalid performance-counter status and use nvidia-smi plus a shorter single-sample counter as fallback."
+      ],
+      "privacy_notes": [
+        "Executable paths should be removed before public contribution."
+      ]
+    },
+    {
+      "id": "decision-graphics-bottleneck",
+      "type": "decision",
+      "title": "Does evidence point to graphics composition or frame-deadline pressure?",
+      "intent": "Route cursor lag and window-drag stutter to graphics diagnostics only when ChatGPT, DWM, or a background renderer is active.",
+      "inputs": [
+        "diagnose-process-cpu.output",
+        "diagnose-gpu-engines.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "ChatGPT 3D",
+        "dwm 3D",
+        "wallpaper32 video codec",
+        "wallpaper32 3D",
+        "Performance mode improves frame delivery"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": [
+        "A graphics or non-graphics branch is selected."
+      ],
+      "failure_capture": [
+        "Retain the raw CPU and GPU samples."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "diagnose-background-overlap",
+      "type": "diagnose",
+      "title": "Run a controlled Wallpaper Engine overlap A/B test",
+      "intent": "Determine whether the wallpaper is harmless alone but pushes Codex and DWM over a frame deadline when combined.",
+      "inputs": [
+        "diagnose-gpu-engines.output"
+      ],
+      "commands": [
+        "Get-Process wallpaper32,wallpaperui -ErrorAction SilentlyContinue",
+        "Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 1 -MaxSamples 3"
+      ],
+      "expected_evidence": [
+        "wallpaper32 has video-codec or 3D utilization while Codex is focused.",
+        "Pausing or temporarily stopping Wallpaper Engine materially reduces total GPU and DWM load."
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 30,
+      "success_criteria": [
+        "Combined and paused/stopped samples are comparable and differ by only the wallpaper state."
+      ],
+      "failure_capture": [
+        "Record if the wallpaper UI steals focus or if the configured wallpaper is not video/3D."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "decision-wallpaper-overlap",
+      "type": "decision",
+      "title": "Is Wallpaper Engine a material overlap contributor?",
+      "intent": "Change Wallpaper Engine policy only when the A/B evidence shows meaningful video-decode, 3D, or DWM reduction.",
+      "inputs": [
+        "diagnose-background-overlap.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "wallpaper32 video codec",
+        "wallpaper32 3D",
+        "large utilization drop after pause"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": [
+        "Wallpaper overlap is confirmed or ruled out."
+      ],
+      "failure_capture": [
+        "Store both A/B samples."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "action-configure-wallpaper-pause",
+      "type": "action",
+      "title": "Configure Wallpaper Engine to pause behind active applications",
+      "intent": "Keep dynamic wallpapers available on the desktop without letting them compete with Codex.",
+      "inputs": [
+        "wallpaper_engine_config_path",
+        "diagnose-background-overlap.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "playbackfocus=pause",
+        "playbackfullscreen=pause",
+        "playbackmaximized=pause",
+        "fps is bounded",
+        "wallpaper32 remains running but has no meaningful GPU engine while Codex is focused"
+      ],
+      "risk": "local_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 60,
+      "success_criteria": [
+        "The original config is backed up.",
+        "Pause policies are read back from disk.",
+        "Autostart is restored only after the pause policy passes an A/B test."
+      ],
+      "failure_capture": [
+        "Keep the backup and restore it if Wallpaper Engine no longer starts or resumes on the desktop."
+      ],
+      "privacy_notes": [
+        "Do not publish personal Steam paths or wallpaper identifiers."
+      ]
+    },
+    {
+      "id": "diagnose-refresh-rate",
+      "type": "diagnose",
+      "title": "Read resolution, refresh rate, scaling context, and active GPU path",
+      "intent": "Determine whether a high-refresh internal panel amplifies Chromium and DWM work.",
+      "inputs": [],
+      "commands": [
+        "Get-CimInstance Win32_VideoController | Select-Object Name,CurrentHorizontalResolution,CurrentVerticalResolution,CurrentRefreshRate",
+        "nvidia-smi"
+      ],
+      "expected_evidence": [
+        "2560x1600 at 240 Hz",
+        "Advanced Optimus or hybrid graphics",
+        "ChatGPT is present on the active graphics adapter"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 15,
+      "success_criteria": [
+        "Current resolution and refresh rate are recorded before any change."
+      ],
+      "failure_capture": [
+        "Note that Win32_VideoController can report stale or separate values for inactive hybrid adapters."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "action-test-120hz",
+      "type": "action",
+      "title": "Perform a reversible 120 Hz test at the same resolution",
+      "intent": "Halve the maximum frame deadline rate while preserving resolution and a smooth desktop experience.",
+      "inputs": [
+        "diagnose-refresh-rate.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "Resolution is unchanged.",
+        "The active display path reports 120 Hz.",
+        "DWM and total GPU load fall materially in the same scenario."
+      ],
+      "risk": "system_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 30,
+      "success_criteria": [
+        "The display change succeeds and remains reversible.",
+        "The user confirms the display is visible and usable."
+      ],
+      "failure_capture": [
+        "Capture the previous mode so it can be restored immediately."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "diagnose-codex-client-state",
+      "type": "diagnose",
+      "title": "Inspect Codex client update history, process tree, caches, and proxy inheritance",
+      "intent": "Separate a local desktop-client regression from a cloud model change and identify disposable state that crossed versions.",
+      "inputs": [],
+      "commands": [
+        "Get-AppxPackage -Name OpenAI.Codex | Select-Object Name,Version,InstallLocation,Status",
+        "Get-CimInstance Win32_Process | Where-Object {$_.Name -match 'ChatGPT|codex'} | Select-Object Name,ProcessId,ParentProcessId,CommandLine",
+        "Get-ChildItem Env:HTTP_PROXY,Env:HTTPS_PROXY -ErrorAction SilentlyContinue"
+      ],
+      "expected_evidence": [
+        "A recent OpenAI.Codex AppX version transition near symptom onset",
+        "ChatGPT GPU and renderer processes",
+        "Chromium cache directories older than the current client version",
+        "Optional HTTP_PROXY or HTTPS_PROXY equals http://127.0.0.1:7897"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 30,
+      "success_criteria": [
+        "Client version, process roles, cache age, and proxy state are recorded."
+      ],
+      "failure_capture": [
+        "Capture access-denied errors and request scoped read-only elevation rather than guessing."
+      ],
+      "privacy_notes": [
+        "Redact usernames, package paths, project paths, and command-line arguments that contain private data."
+      ]
+    },
+    {
+      "id": "action-rebuild-codex-caches",
+      "type": "action",
+      "title": "Back up and rebuild disposable Codex Chromium/GPU caches",
+      "intent": "Remove cross-version compiled state without resetting login, conversations, or project data.",
+      "inputs": [
+        "codex_profile_root",
+        "diagnose-codex-client-state.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "Eight cache directories are moved to a timestamped backup after Codex fully exits.",
+        "Codex recreates clean cache directories on restart.",
+        "Login and conversation data remain intact."
+      ],
+      "risk": "local_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 120,
+      "success_criteria": [
+        "Codex processes are stopped before cache moves.",
+        "GrShaderCache, ShaderCache, GPUPersistentCache, Default/Cache, Default/Code Cache, Default/GPUCache, Default/DawnGraphiteCache, and Default/DawnWebGPUCache are backed up.",
+        "Codex restarts successfully."
+      ],
+      "failure_capture": [
+        "Do not delete the backup; record any locked paths and restore moved directories on failed restart."
+      ],
+      "privacy_notes": [
+        "Never include cookies, login databases, conversation databases, or complete profile dumps in evidence."
+      ]
+    },
+    {
+      "id": "decision-proxy-signature",
+      "type": "decision",
+      "title": "Does Codex inherit the known 127.0.0.1:7897 upstream proxy signature?",
+      "intent": "Apply the proxy fix only when both environment/config evidence and backend marker state justify it.",
+      "inputs": [
+        "diagnose-codex-client-state.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "HTTP_PROXY=http://127.0.0.1:7897",
+        "HTTPS_PROXY=http://127.0.0.1:7897",
+        "setup_marker proxy_ports contains 7897"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": [
+        "Proxy remediation is selected only when the signature is present."
+      ],
+      "failure_capture": [
+        "Retain process-, user-, and machine-scope proxy distinctions."
+      ],
+      "privacy_notes": [
+        "Redact non-loopback proxy hosts before contribution."
+      ]
+    },
+    {
+      "id": "action-disable-codex-upstream-proxy",
+      "type": "action",
+      "title": "Disable upstream proxy inheritance for the Codex sandbox/backend",
+      "intent": "Keep the user's system proxy intact while preventing unnecessary local proxy inheritance by Codex sandbox networking.",
+      "inputs": [
+        "codex_config_path",
+        "setup_marker_path"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "features.network_proxy.allow_upstream_proxy=false",
+        "A fully restarted backend keeps proxy_ports as an empty array."
+      ],
+      "risk": "system_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 120,
+      "success_criteria": [
+        "The global system proxy remains enabled if the user needs it.",
+        "Codex restarts and setup_marker.json reads back proxy_ports=[]."
+      ],
+      "failure_capture": [
+        "Restore the previous Codex setting if sandboxed commands require the local proxy and direct networking is unavailable."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "diagnose-thermal-throttling",
+      "type": "diagnose",
+      "title": "Check active thermal throttling and hardware-error evidence",
+      "intent": "Avoid blaming vertical transport or one year of dust when the current hardware is not thermally throttling.",
+      "inputs": [],
+      "commands": [
+        "nvidia-smi -q -d PERFORMANCE,TEMPERATURE,POWER",
+        "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-WHEA-Logger';StartTime=(Get-Date).AddDays(-14)} -MaxEvents 20 -ErrorAction SilentlyContinue"
+      ],
+      "expected_evidence": [
+        "Current HW Thermal Slowdown and SW Thermal Slowdown status",
+        "GPU temperature and power limit",
+        "Presence or absence of WHEA hardware errors"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 30,
+      "success_criteria": [
+        "Thermal throttling is confirmed or ruled out using current flags rather than temperature intuition alone."
+      ],
+      "failure_capture": [
+        "If CPU temperature is unavailable, explicitly state that limitation and use cross-application symptoms plus OEM diagnostics."
+      ],
+      "privacy_notes": [
+        "Do not include device serial numbers in reports."
+      ]
+    },
+    {
+      "id": "decision-thermal-active",
+      "type": "decision",
+      "title": "Is thermal or hardware throttling active?",
+      "intent": "Route to cleaning or service only when current throttling, abnormal fan behavior, or cross-application failure is present.",
+      "inputs": [
+        "diagnose-thermal-throttling.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "HW Thermal Slowdown Active",
+        "SW Thermal Slowdown Active",
+        "WHEA error",
+        "all GPU-heavy applications stutter"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": [
+        "A software-composition or cooling-maintenance branch is selected."
+      ],
+      "failure_capture": [
+        "Retain raw thermal flags and event timestamps."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "note-cooling-maintenance",
+      "type": "note",
+      "title": "Recommend cooling maintenance or OEM diagnostics when evidence supports it",
+      "intent": "Treat dust cleaning as maintenance or a hardware branch, not as an automatic explanation for an application-specific regression.",
+      "inputs": [
+        "diagnose-thermal-throttling.output"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "Active thermal slowdown, abnormal fan behavior, high temperatures across applications, or WHEA errors"
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": [
+        "The user receives evidence-based maintenance criteria and safe service guidance."
+      ],
+      "failure_capture": [
+        "Avoid asserting heat-pipe damage from vertical transport without physical or sensor evidence."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "verify-balanced-steady-state",
+      "type": "verify",
+      "title": "Verify settled Balanced-mode behavior with Wallpaper Engine still available",
+      "intent": "Prove the fix under the user's normal power mode rather than relying on Performance mode to mask the workload.",
+      "inputs": [
+        "all_diagnostic_outputs",
+        "applied_changes"
+      ],
+      "commands": [
+        "Start-Sleep -Seconds 15; nvidia-smi --query-gpu=temperature.gpu,utilization.gpu,power.draw,pstate --format=csv,noheader",
+        "Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 1 -MaxSamples 3"
+      ],
+      "expected_evidence": [
+        "Wallpaper Engine may remain running but has no meaningful GPU engine while Codex is focused.",
+        "Codex and DWM settle to low single-digit GPU utilization.",
+        "GPU returns to a low-power performance state after output animation settles.",
+        "Cursor positioning and window dragging are accurate in Balanced mode.",
+        "In the verified incident: total RTX about 4%, about 9 W, P8; ChatGPT about 1.7% 3D; DWM about 1.2% 3D."
+      ],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 45,
+      "success_criteria": [
+        "Objective counters improve materially from baseline.",
+        "The user confirms the original interaction symptom is resolved or substantially improved."
+      ],
+      "failure_capture": [
+        "Capture settled per-process GPU engines and route persistent Codex-only load to a client-regression report.",
+        "Do not treat a utilization sample taken during visible streamed output as steady state."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "rollback-local-changes",
+      "type": "rollback",
+      "title": "Restore prior display, wallpaper, cache, and Codex proxy settings",
+      "intent": "Provide a reversible exit if any remediation causes networking, display, sign-in, or wallpaper regressions.",
+      "inputs": [
+        "cache_backup_path",
+        "previous_display_mode",
+        "wallpaper_config_backup",
+        "previous_codex_config"
+      ],
+      "commands": [],
+      "expected_evidence": [
+        "Previous refresh rate restored if requested.",
+        "Wallpaper Engine config restored from backup.",
+        "Codex cache backup restored only while Codex is fully stopped.",
+        "Previous upstream proxy setting restored if required for sandboxed command networking."
+      ],
+      "risk": "system_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 180,
+      "success_criteria": [
+        "All changed components return to their recorded pre-change state."
+      ],
+      "failure_capture": [
+        "Stop and request manual assistance if paths do not match the recorded backups."
+      ],
+      "privacy_notes": []
+    },
+    {
+      "id": "note-non-graphics-branch",
+      "type": "note",
+      "title": "Route to non-graphics CPU, storage, input-driver, or client regression diagnostics",
+      "intent": "Avoid applying display and wallpaper changes when GPU/DWM evidence is absent.",
+      "inputs": [
+        "diagnose-process-cpu.output",
+        "diagnose-gpu-engines.output"
+      ],
+      "commands": [],
+      "expected_evidence": [],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": [
+        "No unsupported graphics remediation is attempted."
+      ],
+      "failure_capture": [
+        "Record the unmatched fingerprint for a future workflow patch."
+      ],
+      "privacy_notes": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-root-cpu",
+      "source_id": "task-root",
+      "target_id": "diagnose-process-cpu",
+      "label": "start with CPU attribution",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-cpu-gpu",
+      "source_id": "diagnose-process-cpu",
+      "target_id": "diagnose-gpu-engines",
+      "label": "separate graphics from CPU",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-gpu-graphics-decision",
+      "source_id": "diagnose-gpu-engines",
+      "target_id": "decision-graphics-bottleneck",
+      "label": "interpret counters",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-graphics-yes",
+      "source_id": "decision-graphics-bottleneck",
+      "target_id": "diagnose-background-overlap",
+      "label": "graphics/DWM signature present",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "any": [
+          "ChatGPT",
+          "dwm",
+          "wallpaper32"
+        ]
+      },
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-graphics-no",
+      "source_id": "decision-graphics-bottleneck",
+      "target_id": "note-non-graphics-branch",
+      "label": "graphics signature absent",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "not:graphics-bottleneck"
+      },
+      "priority": 10,
+      "on_failure": true,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-background-wallpaper-decision",
+      "source_id": "diagnose-background-overlap",
+      "target_id": "decision-wallpaper-overlap",
+      "label": "compare combined and paused states",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-wallpaper-yes",
+      "source_id": "decision-wallpaper-overlap",
+      "target_id": "action-configure-wallpaper-pause",
+      "label": "wallpaper overlap confirmed",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "any": [
+          "video codec",
+          "large utilization drop"
+        ]
+      },
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-wallpaper-no",
+      "source_id": "decision-wallpaper-overlap",
+      "target_id": "diagnose-refresh-rate",
+      "label": "wallpaper overlap absent",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "not:wallpaper-overlap"
+      },
+      "priority": 10,
+      "on_failure": true,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-wallpaper-action-refresh",
+      "source_id": "action-configure-wallpaper-pause",
+      "target_id": "diagnose-refresh-rate",
+      "label": "after pause policy readback",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-refresh-test",
+      "source_id": "diagnose-refresh-rate",
+      "target_id": "action-test-120hz",
+      "label": "240 Hz high-refresh signature present",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "240"
+      },
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-refresh-skip",
+      "source_id": "diagnose-refresh-rate",
+      "target_id": "diagnose-codex-client-state",
+      "label": "already at moderate refresh rate",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "not:240"
+      },
+      "priority": 10,
+      "on_failure": true,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-120hz-client-state",
+      "source_id": "action-test-120hz",
+      "target_id": "diagnose-codex-client-state",
+      "label": "after reversible display test",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-client-cache",
+      "source_id": "diagnose-codex-client-state",
+      "target_id": "action-rebuild-codex-caches",
+      "label": "recent update or cross-version cache evidence",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "any": [
+          "AppX version transition",
+          "cache directories older"
+        ]
+      },
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-client-skip-cache",
+      "source_id": "diagnose-codex-client-state",
+      "target_id": "decision-proxy-signature",
+      "label": "no cache/update evidence",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "not:cross-version-cache"
+      },
+      "priority": 10,
+      "on_failure": true,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-cache-proxy-decision",
+      "source_id": "action-rebuild-codex-caches",
+      "target_id": "decision-proxy-signature",
+      "label": "after clean restart",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-proxy-yes",
+      "source_id": "decision-proxy-signature",
+      "target_id": "action-disable-codex-upstream-proxy",
+      "label": "known 7897 signature present",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "127.0.0.1:7897"
+      },
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-proxy-no",
+      "source_id": "decision-proxy-signature",
+      "target_id": "diagnose-thermal-throttling",
+      "label": "proxy signature absent",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "not:127.0.0.1:7897"
+      },
+      "priority": 10,
+      "on_failure": true,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-proxy-action-thermal",
+      "source_id": "action-disable-codex-upstream-proxy",
+      "target_id": "diagnose-thermal-throttling",
+      "label": "after backend restart and marker readback",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-thermal-decision",
+      "source_id": "diagnose-thermal-throttling",
+      "target_id": "decision-thermal-active",
+      "label": "interpret current thermal flags",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-thermal-yes",
+      "source_id": "decision-thermal-active",
+      "target_id": "note-cooling-maintenance",
+      "label": "thermal or hardware evidence present",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "any": [
+          "Thermal Slowdown Active",
+          "WHEA error"
+        ]
+      },
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-thermal-no",
+      "source_id": "decision-thermal-active",
+      "target_id": "verify-balanced-steady-state",
+      "label": "no active thermal slowdown",
+      "condition_type": "evidence_contains",
+      "condition": {
+        "value": "Not Active"
+      },
+      "priority": 100,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-maintenance-verify",
+      "source_id": "note-cooling-maintenance",
+      "target_id": "verify-balanced-steady-state",
+      "label": "verify software changes while maintenance remains separate",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 10,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-verify-rollback",
+      "source_id": "verify-balanced-steady-state",
+      "target_id": "rollback-local-changes",
+      "label": "rollback if verification or user acceptance fails",
+      "condition_type": "exit_code_equals",
+      "condition": {
+        "value": 1
+      },
+      "priority": 100,
+      "on_failure": true,
+      "owner_user_id": null
+    }
+  ]
+}

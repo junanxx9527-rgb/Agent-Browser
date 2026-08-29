@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-browser.local/schemas/workflow-patch.schema.json",
+  "title": "Workflow Patch",
+  "type": "object",
+  "required": ["patch_type", "change_summary"],
+  "properties": {
+    "patch_type": {
+      "type": "string",
+      "enum": [
+        "add_environment_branch",
+        "add_diagnosis",
+        "add_verification",
+        "modify_action",
+        "clarify_condition",
+        "deprecate_branch"
+      ]
+    },
+    "title": {"type": "string"},
+    "submitter": {"type": "string"},
+    "change_summary": {"type": "string"},
+    "environment": {
+      "type": "object",
+      "properties": {
+        "os": {"type": "string"},
+        "shell": {"type": "string"},
+        "tool": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "new_nodes": {"type": "array", "items": {"type": "object"}},
+    "updated_nodes": {"type": "array", "items": {"type": "object"}},
+    "removed_node_ids": {"type": "array", "items": {"type": "string"}},
+    "new_edges": {"type": "array", "items": {"type": "object"}},
+    "updated_edges": {"type": "array", "items": {"type": "object"}},
+    "removed_edge_ids": {"type": "array", "items": {"type": "string"}},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "risk_notes": {"type": "array", "items": {"type": "string"}}
+  },
+  "anyOf": [
+    {"required": ["new_nodes"]},
+    {"required": ["updated_nodes"]},
+    {"required": ["removed_node_ids"]},
+    {"required": ["new_edges"]},
+    {"required": ["updated_edges"]},
+    {"required": ["removed_edge_ids"]}
+  ],
+  "additionalProperties": true
+}

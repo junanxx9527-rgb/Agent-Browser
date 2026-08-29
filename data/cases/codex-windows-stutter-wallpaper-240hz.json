@@ -1,0 +1,184 @@
+{
+  "id": "case-win-codex-stutter-wallpaper-240hz",
+  "title": "Codex Windows app causes severe cursor and window stutter when combined with Wallpaper Engine at 240 Hz",
+  "summary": "On a Windows gaming laptop, opening the updated Codex/ChatGPT desktop app made Balanced mode nearly unusable while Performance mode appeared to fix the problem. The model inference was remote; the local bottleneck was a threshold effect across Chromium rendering, Desktop Window Manager composition, a 2560x1600 240 Hz display, and Wallpaper Engine continuing to decode video and render 3D while another app had focus. Cross-version GPU caches and inherited 127.0.0.1:7897 proxy state added Codex-specific overhead. Reducing the active display to 120 Hz, rebuilding only disposable Chromium/GPU caches, preventing upstream proxy inheritance, and configuring Wallpaper Engine to pause on focus/fullscreen/maximized restored smooth Balanced-mode operation without disabling dynamic wallpapers.",
+  "problem_fingerprints": [
+    "Codex opens and mouse cursor or window dragging becomes inaccurate or delayed",
+    "Balanced mode is nearly unusable but Lenovo Performance mode improves responsiveness",
+    "ChatGPT.exe --type=gpu-process",
+    "Desktop Window Manager high 3D utilization",
+    "Wallpaper Engine video codec and 3D utilization while Codex is focused",
+    "2560x1600 240 Hz Advanced Optimus display",
+    "OpenAI.Codex AppX package recently updated or switched versions",
+    "Codex Chromium GPUCache or GrShaderCache persisted across client versions",
+    "HTTP_PROXY or HTTPS_PROXY points to 127.0.0.1:7897",
+    "setup_marker.json proxy_ports contains 7897",
+    "No active HW Thermal Slowdown or SW Thermal Slowdown"
+  ],
+  "environment": {
+    "os": "Windows 11",
+    "shell": "PowerShell",
+    "tool": "Codex desktop app",
+    "tags": [
+      "windows",
+      "codex",
+      "chatgpt-desktop",
+      "chromium",
+      "gpu",
+      "dwm",
+      "wallpaper-engine",
+      "high-refresh-rate",
+      "advanced-optimus",
+      "lenovo-performance-mode",
+      "proxy"
+    ]
+  },
+  "branches": [
+    {
+      "id": "separate-cpu-from-graphics-latency",
+      "title": "Measure CPU and per-engine GPU load before assuming local model inference",
+      "risk": "read_only",
+      "evidence": [
+        "Cursor lag, inaccurate dragging, and immediate improvement in Performance mode are frame-deadline symptoms, not proof of CPU saturation.",
+        "Codex model inference is remote, while Chromium compositing, streamed text layout, Markdown rendering, local tools, sandboxing, and DWM composition remain local.",
+        "A five-to-ten-second process CPU delta and GPU Engine counters identify sustained load more reliably than cumulative CPU time or a single total-utilization snapshot."
+      ],
+      "steps": [
+        "Capture a short per-process CPU delta normalized by logical processor count.",
+        "Capture GPU Engine utilization and map pid_N instances back to process names.",
+        "Record GPU temperature, power, performance state, and active thermal slowdown flags.",
+        "Distinguish startup/streaming spikes from a settled sample taken after 10-20 seconds."
+      ],
+      "verify": [
+        {
+          "command": "nvidia-smi --query-gpu=temperature.gpu,utilization.gpu,power.draw,pstate --format=csv,noheader",
+          "expected": "A repeatable GPU temperature, utilization, power, and performance-state baseline is recorded."
+        },
+        {
+          "command": "Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 1 -MaxSamples 3",
+          "expected": "GPU load can be attributed to ChatGPT, dwm, Wallpaper Engine, or another specific process and engine type."
+        }
+      ]
+    },
+    {
+      "id": "detect-wallpaper-codex-threshold",
+      "title": "Test for a Wallpaper Engine plus Codex composition threshold",
+      "risk": "read_only",
+      "evidence": [
+        "In the verified incident, Wallpaper Engine averaged about 33.5% video decode and 19.8% 3D while Codex was open.",
+        "Codex and DWM were individually usable, but their combined workload at 240 Hz missed frame deadlines in Balanced mode.",
+        "Stopping Wallpaper Engine reduced the RTX load to about 4% and Codex/DWM to low single digits."
+      ],
+      "steps": [
+        "Record the combined settled state with Codex focused and Wallpaper Engine running.",
+        "Temporarily stop or pause Wallpaper Engine without changing other variables.",
+        "Wait for clocks to settle, then repeat the same counters.",
+        "Treat a large relative drop as evidence of an overlap threshold, even if Wallpaper Engine alone appeared smooth."
+      ],
+      "verify": [
+        {
+          "command": "Get-Process wallpaper32 -ErrorAction SilentlyContinue",
+          "expected": "The test records whether Wallpaper Engine is running during each A/B sample."
+        },
+        {
+          "command": "Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 1 -MaxSamples 3",
+          "expected": "Wallpaper Engine disappears from active video-decode/3D engines when paused, and DWM load falls materially."
+        }
+      ]
+    },
+    {
+      "id": "reduce-rendering-work-without-removing-wallpaper",
+      "title": "Keep dynamic wallpapers but pause them whenever foreground applications need the GPU",
+      "risk": "local_config",
+      "evidence": [
+        "Wallpaper Engine may be safe to keep installed and autostarted if playbackfocus, playbackfullscreen, and playbackmaximized are set to pause.",
+        "A low wallpaper FPS such as 15 reduces background cost while preserving desktop animation.",
+        "In the verified result, wallpaper32 remained running but had no measurable active GPU engine while Codex had focus."
+      ],
+      "steps": [
+        "Back up the Wallpaper Engine configuration before editing it.",
+        "Set playbackfocus, playbackfullscreen, and playbackmaximized to pause.",
+        "Keep or restore autostart only after an A/B test proves the pause policy works.",
+        "Close the Wallpaper Engine settings UI after configuration because its own window can affect focus behavior."
+      ],
+      "verify": [
+        {
+          "command": "Select-String -Path '<wallpaper_engine>\\config.json' -Pattern '\"autostart\"|\"fps\"|\"playbackfocus\"|\"playbackfullscreen\"|\"playbackmaximized\"'",
+          "expected": "Autostart reflects user intent, FPS is bounded, and all foreground/fullscreen/maximized playback policies are pause."
+        },
+        {
+          "command": "Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 1 -MaxSamples 3",
+          "expected": "wallpaper32 stays running but is absent from meaningful GPU-engine usage while Codex is focused."
+        }
+      ]
+    },
+    {
+      "id": "repair-codex-client-state",
+      "title": "Reduce high-refresh rendering cost and rebuild disposable Codex GPU state after an app update",
+      "risk": "system_config",
+      "evidence": [
+        "Windows AppX events can prove that the Codex package changed near symptom onset.",
+        "Chromium GPU, Dawn, code, and shader caches may persist across app and Chromium versions.",
+        "At 2560x1600, reducing 240 Hz to 120 Hz halves the maximum frame deadline rate while remaining visually smooth.",
+        "The verified repair backed up eight disposable cache directories before allowing the app to recreate them."
+      ],
+      "steps": [
+        "Read AppX deployment events and the current package/Chromium version; do not blame the cloud model version without local evidence.",
+        "If the display is 240 Hz and DWM is implicated, perform a reversible 120 Hz A/B test without changing resolution.",
+        "Fully exit Codex before moving cache directories.",
+        "Back up, rather than immediately delete, GrShaderCache, ShaderCache, GPUPersistentCache, Default/Cache, Default/Code Cache, Default/GPUCache, Default/DawnGraphiteCache, and Default/DawnWebGPUCache.",
+        "Restart Codex and verify the cache directories are recreated and the user remains signed in."
+      ],
+      "verify": [
+        {
+          "command": "Get-AppxPackage -Name OpenAI.Codex | Select-Object Name,Version,InstallLocation,Status",
+          "expected": "The active Codex package version and healthy AppX status are recorded."
+        },
+        {
+          "command": "Get-CimInstance Win32_VideoController | Select-Object Name,CurrentHorizontalResolution,CurrentVerticalResolution,CurrentRefreshRate",
+          "expected": "The active display path uses the intended 120 Hz test mode while resolution remains unchanged."
+        }
+      ]
+    },
+    {
+      "id": "separate-proxy-and-thermal-secondary-causes",
+      "title": "Treat inherited proxy state and cooling condition as evidence-based secondary branches",
+      "risk": "system_config",
+      "evidence": [
+        "If HTTP_PROXY/HTTPS_PROXY points to 127.0.0.1:7897 and setup_marker.json contains proxy_ports [7897], the Codex sandbox may inherit an unnecessary upstream proxy.",
+        "Disable upstream proxy only for the Codex sandbox/backend; do not disable the user's system proxy globally.",
+        "Cleaning dust can restore thermal margin, but it is not the primary cause when HW Thermal Slowdown and SW Thermal Slowdown are inactive and the problem is application-specific."
+      ],
+      "steps": [
+        "Inspect process, user, and machine proxy settings plus setup_marker.json.",
+        "If the known 7897 signature is present, configure the Codex network proxy feature to disallow upstream proxy inheritance and fully restart the backend.",
+        "Read back setup_marker.json and confirm proxy_ports remains empty after restart.",
+        "Check current GPU thermal slowdown flags and hardware error events before recommending physical service.",
+        "Recommend cleaning as maintenance when temperatures, fan behavior, or cross-application throttling justify it, not solely because the laptop was transported vertically."
+      ],
+      "verify": [
+        {
+          "command": "Get-Content -Raw '<codex_home>\\.sandbox\\setup_marker.json'",
+          "expected": "proxy_ports is an empty array after a new Codex backend starts."
+        },
+        {
+          "command": "nvidia-smi -q -d PERFORMANCE,TEMPERATURE,POWER",
+          "expected": "Current HW Thermal Slowdown and SW Thermal Slowdown are inactive, or the workflow routes to the cooling-maintenance branch."
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "codex",
+    "windows",
+    "performance",
+    "gpu",
+    "wallpaper-engine",
+    "dwm",
+    "240hz",
+    "chromium-cache",
+    "proxy",
+    "thermal-throttling"
+  ],
+  "status": "verified-local"
+}

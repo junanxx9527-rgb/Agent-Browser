@@ -1,0 +1,274 @@
+{
+  "id": "workflow-win-codex-plugin-list-ui-hang",
+  "case_id": "case-win-codex-plugin-list-ui-hang",
+  "title": "Diagnose and work around Codex Windows sidebar freezes caused by plugin/list enumeration, sandbox staging ACLs, MSIX extraction, or the Codex Micro serialport module",
+  "entry_node_id": "task-root",
+  "version": 1,
+  "visibility": "public",
+  "required_capabilities": [
+    "read_env",
+    "read_files",
+    "run_commands",
+    "write_files",
+    "system_config"
+  ],
+  "default_policy": {
+    "auto_run_max_risk": "read_only",
+    "require_confirmation_from": "local_config"
+  },
+  "nodes": [
+    {
+      "id": "task-root",
+      "type": "task",
+      "title": "Restore responsive Codex task switching without blaming cloud inference or hardware",
+      "intent": "Distinguish resource saturation from synchronous plugin enumeration, native delay-load failure, staging ACL pollution, and AppX extraction problems, then apply the smallest reversible workaround.",
+      "inputs": ["symptom_description", "recent_update", "whether_performance_mode_helps"],
+      "commands": [],
+      "expected_evidence": [],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["The workflow starts with the exact interaction and timestamp rather than a generic CPU diagnosis."],
+      "failure_capture": ["Record whether the user sees a Windows Not Responding title or only slow content loading."],
+      "privacy_notes": []
+    },
+    {
+      "id": "capture-interaction-baseline",
+      "type": "diagnose",
+      "title": "Capture repeated responsiveness and crash events during sidebar interaction",
+      "intent": "Prove intermittent UI-thread hangs even when settled CPU/GPU utilization is low.",
+      "inputs": ["task-root.output"],
+      "commands": [
+        "Get-Process ChatGPT -ErrorAction SilentlyContinue | Select-Object Id,CPU,Responding,StartTime,Path",
+        "Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-15)} -ErrorAction SilentlyContinue | Where-Object {$_.ProviderName -in @('Application Error','Windows Error Reporting') -and $_.Message -match 'ChatGPT.exe|OpenAI.Codex'}"
+      ],
+      "expected_evidence": ["Not Responding during a task click", "Application Error near the click time", "low settled CPU/GPU does not prevent the freeze"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 30,
+      "success_criteria": ["The original interaction has a timestamp and at least one objective response or event channel."],
+      "failure_capture": ["Preserve the newest event time and process start time even if Responding is True between hangs."],
+      "privacy_notes": ["Executable paths and Windows account names should be redacted before public sharing."]
+    },
+    {
+      "id": "measure-current-plugin-list",
+      "type": "diagnose",
+      "title": "Measure plugin/list count and latency from the current main-process log",
+      "intent": "Match UI freeze duration to a concrete app-server request before changing plugin configuration.",
+      "inputs": ["capture-interaction-baseline.output"],
+      "commands": [
+        "$log=Get-ChildItem \"$env:LOCALAPPDATA\\Codex\\Logs\" -Recurse -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1; Get-Content $log.FullName | Select-String 'durationMs=\\d+.*method=plugin/list'"
+      ],
+      "expected_evidence": ["plugin/list is called repeatedly", "durationMs overlaps the user's five-to-seven-second freeze"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 20,
+      "success_criteria": ["Call count, average duration, and maximum duration are recorded for the active process only."],
+      "failure_capture": ["Record the chosen log path and PID if no matching lines exist."],
+      "privacy_notes": []
+    },
+    {
+      "id": "inspect-relocation-native-staging",
+      "type": "diagnose",
+      "title": "Inspect AppX relocation errors, serialport failure, and sandbox-owned staging directories",
+      "intent": "Separate secondary installation-state faults from the primary plugin enumeration bottleneck.",
+      "inputs": ["measure-current-plugin-list.output"],
+      "commands": [
+        "Select-String -Path '<current-codex-log>' -Pattern 'relocation_failed|copyfile.+UNKNOWN|serialport.node|DLL initialization routine failed' -Context 1,3",
+        "Get-ChildItem \"$env:USERPROFILE\\.codex\\.tmp\\bundled-marketplaces\" -Directory -Force -ErrorAction SilentlyContinue | Where-Object Name -Like 'openai-bundled.staging-*'",
+        "Get-AppxVolume | Select-Object PackageStorePath,IsSystemVolume,IsOffline"
+      ],
+      "expected_evidence": ["optional relocation/copy failures", "optional serialport.node failure", "optional openai-bundled.staging directories"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 30,
+      "success_criteria": ["Each secondary fault is either evidenced or explicitly ruled out."],
+      "failure_capture": ["Capture Access Denied separately because sandbox ownership is itself evidence."],
+      "privacy_notes": ["Do not publish user profile paths or package volume labels."]
+    },
+    {
+      "id": "decision-relocation-errors",
+      "type": "decision",
+      "title": "Are bundled executable relocation or protected-copy failures present?",
+      "intent": "Run AppX migration only when logs prove it is needed.",
+      "inputs": ["inspect-relocation-native-staging.output"],
+      "commands": [],
+      "expected_evidence": ["bundled_executable_relocation_failed", "copyfile UNKNOWN", "physical D:\\WindowsApps process path"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["The workflow selects migration or continues without it."],
+      "failure_capture": ["Retain package full name and physical process path."],
+      "privacy_notes": []
+    },
+    {
+      "id": "move-package-system-volume",
+      "type": "action",
+      "title": "Move the Codex MSIX package to the system AppX volume",
+      "intent": "Repair runtime and plugin extraction from a protected secondary WindowsApps volume.",
+      "inputs": ["decision-relocation-errors.output"],
+      "commands": [
+        "$package=Get-AppxPackage -AllUsers -Name OpenAI.Codex | Sort-Object Version -Descending | Select-Object -First 1; $target=Get-AppxVolume | Where-Object IsSystemVolume | Select-Object -First 1; Move-AppxPackage -Package $package.PackageFullName -Volume $target -Confirm:$false"
+      ],
+      "expected_evidence": ["Move-AppxPackage completes", "system-volume package directory is no longer a junction", "relocation failures stop"],
+      "risk": "system_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 180,
+      "success_criteria": ["The physical process path uses the system WindowsApps volume and a bundled executable can be copied to a normal user directory."],
+      "failure_capture": ["Capture Move-AppxPackage error text and do not manually copy signed package files."],
+      "privacy_notes": []
+    },
+    {
+      "id": "decision-staging-present",
+      "type": "decision",
+      "title": "Do stale or inaccessible openai-bundled.staging directories exist?",
+      "intent": "Quarantine only failed staging state while preserving the canonical marketplace.",
+      "inputs": ["inspect-relocation-native-staging.output"],
+      "commands": [],
+      "expected_evidence": ["one or more openai-bundled.staging-* directories", "Access Denied on .codex-plugin", "CodexSandboxOffline ownership"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["The workflow selects quarantine or continues without changing staging state."],
+      "failure_capture": ["Record staging count and last-write times."],
+      "privacy_notes": []
+    },
+    {
+      "id": "quarantine-staging",
+      "type": "action",
+      "title": "Back up and remove only failed staging directories from the active marketplace path",
+      "intent": "Stop plugin scans from repeatedly traversing inaccessible partial copies.",
+      "inputs": ["decision-staging-present.output"],
+      "commands": [
+        "$source=\"$env:USERPROFILE\\.codex\\.tmp\\bundled-marketplaces\"; $items=Get-ChildItem $source -Directory -Force | Where-Object Name -Like 'openai-bundled.staging-*'; foreach($item in $items){ takeown.exe /F $item.FullName /R /D Y; icacls.exe $item.FullName /grant (\"$env:USERDOMAIN\\$env:USERNAME\" + ':(OI)(CI)F') /T /C /Q; Move-Item -LiteralPath $item.FullName -Destination '<dated-backup-directory>' }"
+      ],
+      "expected_evidence": ["active staging count becomes zero", "all matched directories exist in the dated backup", "canonical openai-bundled remains"],
+      "risk": "system_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 180,
+      "success_criteria": ["Only exact staging matches are moved and counts reconcile."],
+      "failure_capture": ["Stop on any path outside the expected bundled-marketplaces parent."],
+      "privacy_notes": []
+    },
+    {
+      "id": "decision-plugin-bottleneck",
+      "type": "decision",
+      "title": "Does plugin/list latency still match the interaction freeze?",
+      "intent": "Apply the compatibility workaround only when installation-state repairs are insufficient or unnecessary.",
+      "inputs": ["measure-current-plugin-list.output", "move-package-system-volume.output", "quarantine-staging.output"],
+      "commands": [],
+      "expected_evidence": ["plugin/list remains above 3000 ms", "sidebar interaction still freezes", "Performance mode does not help"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["The workflow either applies the workaround or routes to native/vendor evidence."],
+      "failure_capture": ["Retain before/after plugin/list measurements."],
+      "privacy_notes": []
+    },
+    {
+      "id": "disable-plugins-apps",
+      "type": "action",
+      "title": "Disable plugins and apps through the official CLI during one planned restart",
+      "intent": "Remove synchronous plugin enumeration and the associated packaged native-module path while preserving a reversible configuration.",
+      "inputs": ["decision-plugin-bottleneck.output"],
+      "commands": [
+        "Copy-Item \"$env:USERPROFILE\\.codex\\config.toml\" '<dated-config-backup>'",
+        "codex features disable plugins",
+        "codex features disable apps",
+        "codex features list | Select-String '^apps\\s|^plugins\\s'"
+      ],
+      "expected_evidence": ["apps reports false", "plugins reports false", "plugin files remain on disk"],
+      "risk": "local_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 90,
+      "success_criteria": ["Both feature flags are false after Codex exits and before it restarts."],
+      "failure_capture": ["If the desktop process overwrites the change, repeat only after a complete exit; do not repeatedly close the user's active conversation without warning."],
+      "privacy_notes": []
+    },
+    {
+      "id": "diagnose-native-only",
+      "type": "diagnose",
+      "title": "Preserve native failure evidence when plugin/list is not the bottleneck",
+      "intent": "Escalate a reproducible client regression without unsafe edits to WindowsApps.",
+      "inputs": ["decision-plugin-bottleneck.output"],
+      "commands": [
+        "Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';StartTime=(Get-Date).AddMinutes(-15)} | Where-Object Message -Match 'ChatGPT.exe'",
+        "Select-String -Path '<current-codex-log>' -Pattern 'serialport.node|DLL initialization routine failed' -Context 1,3"
+      ],
+      "expected_evidence": ["package version", "exception 0xC06D007F", "serialport module path", "reproduction interaction"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 30,
+      "success_criteria": ["A vendor-ready evidence bundle is produced without patching the signed package."],
+      "failure_capture": ["State explicitly when a dump or symbol stack is unavailable."],
+      "privacy_notes": ["Redact user names, thread IDs, and project paths from shared logs."]
+    },
+    {
+      "id": "verify-original-interaction",
+      "type": "verify",
+      "title": "Reproduce the original sidebar and scroll interaction while measuring all relevant channels",
+      "intent": "Prevent a false success conclusion based on a short settled sample.",
+      "inputs": ["disable-plugins-apps.output"],
+      "commands": [
+        "Get-Process ChatGPT -ErrorAction SilentlyContinue | Where-Object Path | Select-Object Id,Responding,CPU,StartTime",
+        "Select-String -Path '<new-process-log>' -Pattern 'method=plugin/list|serialport.node|relocation_failed'",
+        "Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';StartTime=<workaround-start-time>} -ErrorAction SilentlyContinue | Where-Object Message -Match 'ChatGPT.exe'"
+      ],
+      "expected_evidence": ["user confirms no lag", "plugin/list count equals zero", "no new serialport error", "no new Application Error event", "repeated Responding samples remain true"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 90,
+      "success_criteria": ["The user confirms smooth task switching and conversation scrolling, with zero new plugin/list calls and crashes."],
+      "failure_capture": ["Record exact failed interaction time and route back to native-only diagnosis if the workaround does not help."],
+      "privacy_notes": []
+    },
+    {
+      "id": "note-verified-workaround",
+      "type": "note",
+      "title": "Record the verified tradeoff and wait for a client fix",
+      "intent": "Keep the responsive configuration while documenting that plugin and Apps capabilities are temporarily unavailable.",
+      "inputs": ["verify-original-interaction.output"],
+      "commands": [],
+      "expected_evidence": ["basic Codex tasks remain usable", "plugins and Apps are intentionally disabled", "config and staging backups are retained"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["The workaround, affected capabilities, and rollback trigger are documented."],
+      "failure_capture": [],
+      "privacy_notes": []
+    },
+    {
+      "id": "rollback-enable-after-update",
+      "type": "rollback",
+      "title": "Re-enable plugins and apps for a controlled post-update A/B test",
+      "intent": "Restore capabilities only when a newer Codex build can be verified against the original interaction.",
+      "inputs": ["new_client_version"],
+      "commands": ["codex features enable plugins", "codex features enable apps"],
+      "expected_evidence": ["new package version is recorded", "sidebar interaction remains smooth", "plugin/list latency stays acceptable", "serialport crash does not return"],
+      "risk": "local_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 90,
+      "success_criteria": ["Capabilities remain enabled only if the full verification passes."],
+      "failure_capture": ["On regression, immediately disable plugins and apps again and attach the new-version evidence."],
+      "privacy_notes": []
+    }
+  ],
+  "edges": [
+    {"id": "e1", "source_id": "task-root", "target_id": "capture-interaction-baseline", "label": "start", "condition_type": "always", "condition": {}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e2", "source_id": "capture-interaction-baseline", "target_id": "measure-current-plugin-list", "label": "measure request latency", "condition_type": "always", "condition": {}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e3", "source_id": "measure-current-plugin-list", "target_id": "inspect-relocation-native-staging", "label": "inspect secondary faults", "condition_type": "always", "condition": {}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e4", "source_id": "inspect-relocation-native-staging", "target_id": "decision-relocation-errors", "label": "route relocation evidence", "condition_type": "always", "condition": {}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e5", "source_id": "decision-relocation-errors", "target_id": "move-package-system-volume", "label": "relocation or copy failure present", "condition_type": "evidence_contains", "condition": {"terms": ["relocation_failed", "copyfile UNKNOWN", "D:\\WindowsApps"]}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e6", "source_id": "decision-relocation-errors", "target_id": "decision-staging-present", "label": "no relocation failure", "condition_type": "manual_choice", "condition": {"choice": "no-relocation-error"}, "priority": 2, "on_failure": false, "owner_user_id": null},
+    {"id": "e7", "source_id": "move-package-system-volume", "target_id": "decision-staging-present", "label": "continue after migration", "condition_type": "always", "condition": {}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e8", "source_id": "decision-staging-present", "target_id": "quarantine-staging", "label": "staging or ACL pollution present", "condition_type": "evidence_contains", "condition": {"terms": ["openai-bundled.staging", "CodexSandboxOffline", "Access Denied"]}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e9", "source_id": "decision-staging-present", "target_id": "decision-plugin-bottleneck", "label": "no staging pollution", "condition_type": "manual_choice", "condition": {"choice": "no-staging"}, "priority": 2, "on_failure": false, "owner_user_id": null},
+    {"id": "e10", "source_id": "quarantine-staging", "target_id": "decision-plugin-bottleneck", "label": "remeasure after quarantine", "condition_type": "always", "condition": {}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e11", "source_id": "decision-plugin-bottleneck", "target_id": "disable-plugins-apps", "label": "plugin/list matches freeze", "condition_type": "evidence_contains", "condition": {"terms": ["method=plugin/list", "durationMs", "sidebar freeze"]}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e12", "source_id": "decision-plugin-bottleneck", "target_id": "diagnose-native-only", "label": "native crash without plugin latency", "condition_type": "evidence_contains", "condition": {"terms": ["0xC06D007F", "serialport.node"]}, "priority": 2, "on_failure": false, "owner_user_id": null},
+    {"id": "e13", "source_id": "disable-plugins-apps", "target_id": "verify-original-interaction", "label": "verify workaround", "condition_type": "always", "condition": {}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e14", "source_id": "verify-original-interaction", "target_id": "note-verified-workaround", "label": "all checks and user confirmation pass", "condition_type": "manual_choice", "condition": {"choice": "verified-success"}, "priority": 1, "on_failure": false, "owner_user_id": null},
+    {"id": "e15", "source_id": "verify-original-interaction", "target_id": "diagnose-native-only", "label": "freeze or crash persists", "condition_type": "manual_choice", "condition": {"choice": "verification-failed"}, "priority": 2, "on_failure": true, "owner_user_id": null},
+    {"id": "e16", "source_id": "note-verified-workaround", "target_id": "rollback-enable-after-update", "label": "new client version available", "condition_type": "manual_choice", "condition": {"choice": "test-new-version"}, "priority": 1, "on_failure": false, "owner_user_id": null}
+  ]
+}

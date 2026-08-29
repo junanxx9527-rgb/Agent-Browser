@@ -1,0 +1,5 @@
+interface:
+  display_name: "Contribute Resolution"
+  short_description: "Create verified, privacy-safe resolution bundles"
+  default_prompt: "Use $contribute-resolution to package this solved problem as a validated local contribution draft."
+

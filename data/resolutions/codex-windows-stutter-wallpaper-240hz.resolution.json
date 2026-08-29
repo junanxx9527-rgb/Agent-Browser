@@ -1,0 +1,76 @@
+{
+  "bundle_version": "1.0",
+  "id": "resolution-win-codex-wallpaper-high-refresh-v1",
+  "title": "Codex and dynamic-wallpaper composition threshold on a high-refresh Windows display",
+  "contribution_type": "new_workflow",
+  "publication_status": "published",
+  "target": {"case_id": "case-win-codex-stutter-wallpaper-240hz"},
+  "problem": {
+    "statement": "Opening Codex Desktop made cursor movement and window interaction severely stutter in Balanced mode while a dynamic wallpaper rendered on a high-refresh display.",
+    "symptoms": ["cursor and window dragging became delayed", "Performance mode appeared to help", "dynamic wallpaper continued rendering while Codex had focus"],
+    "problem_fingerprints": ["high-refresh display composition", "Wallpaper Engine video-decode and 3D activity", "Codex GPU process and DWM overlap"],
+    "impact": "The desktop became difficult to use in the preferred power mode."
+  },
+  "environment": {
+    "os": "Windows 11",
+    "os_version": null,
+    "architecture": null,
+    "shell": "PowerShell",
+    "tool": "Codex desktop app",
+    "tool_version": null,
+    "runtime": "Chromium desktop client",
+    "tags": ["windows", "codex", "gpu", "dwm", "wallpaper-engine", "high-refresh-rate"],
+    "attributes": {"display": "high refresh rate", "power_mode": "Balanced"},
+    "unknown_fields": ["independent effect size of each intervention"]
+  },
+  "reproduction": {
+    "reproducible": true,
+    "frequency": "when Codex and the dynamic wallpaper overlapped under the observed display and power conditions",
+    "steps": ["Run the wallpaper", "Focus Codex and repeat cursor/window interaction", "Measure per-engine GPU use", "Pause the wallpaper and repeat"],
+    "baseline_evidence_refs": ["gpu-before"]
+  },
+  "investigation": {
+    "hypotheses": [
+      {"hypothesis": "remote model inference saturated local CPU", "result": "not_supported"},
+      {"hypothesis": "active thermal throttling was the primary cause", "result": "not_supported"},
+      {"hypothesis": "combined compositor workload crossed a frame-deadline threshold", "result": "supported"}
+    ],
+    "observations": [{"statement": "Wallpaper video-decode and 3D activity remained high while Codex and DWM also rendered.", "evidence_refs": ["gpu-before"]}],
+    "failed_attempts": [{"attempt": "Treat Performance mode as the final fix", "result": "masked the threshold without reducing background rendering work", "evidence_refs": ["power-mode-negative"]}]
+  },
+  "workflow_ref": {"workflow_id": "workflow-win-codex-stutter-wallpaper-240hz", "version": 1},
+  "proof": {
+    "claim": "On the observed Windows system, the combined intervention of reducing display refresh work, rebuilding disposable Codex GPU state, preventing irrelevant proxy inheritance, and pausing the dynamic wallpaper while foreground apps were active restored smooth Balanced-mode interaction; the evidence does not isolate which single component was necessary.",
+    "proof_level": "instrumented_local",
+    "confidence": "medium",
+    "preconditions": ["per-engine measurements show overlapping Codex, DWM, and wallpaper rendering", "the symptom improves when wallpaper rendering is paused", "changes are backed up and reversible"],
+    "before": [{"statement": "Per-engine measurements showed substantial wallpaper video-decode and 3D work alongside Codex and DWM while the original stutter was present.", "evidence_refs": ["gpu-before"]}],
+    "intervention": [{"statement": "Apply the combined reversible changes: lower refresh-rate workload, rebuild disposable client caches, prevent irrelevant proxy inheritance, and pause wallpaper playback on focused or maximized applications.", "evidence_refs": ["combined-change"]}],
+    "after": [{"statement": "Balanced-mode cursor and window interaction was smooth while Wallpaper Engine remained installed and configured to pause under foreground load.", "evidence_refs": ["gpu-after", "user-acceptance"]}],
+    "verification_runs": [{"id": "balanced-mode-retest-1", "status": "passed", "workflow_version": 1, "expected": "Original cursor/window sequence is smooth in Balanced mode and wallpaper GPU activity pauses when Codex is focused", "actual": "The original interaction was smooth and foreground measurements no longer showed meaningful wallpaper engine activity", "evidence_refs": ["gpu-after", "user-acceptance"]}],
+    "claims": [{"id": "claim-threshold", "statement": "The observed failure behaved as a combined composition threshold rather than a generic compute shortage.", "scope": {"environment": "observed high-refresh Windows system"}, "reasoning": "The symptom tracked overlapping graphics engines and fell when background rendering work was removed; settled CPU and thermal evidence did not support generic saturation.", "evidence_refs": ["gpu-before", "gpu-after", "power-mode-negative"], "counterevidence": [], "confidence": "medium"}],
+    "alternative_hypotheses": [
+      {"hypothesis": "Local model inference saturated the processor", "result": "not_supported", "reason": "Inference was remote and per-engine graphics counters better tracked the symptom.", "evidence_refs": ["gpu-before"]},
+      {"hypothesis": "Thermal throttling alone caused the regression", "result": "not_supported", "reason": "Active thermal slowdown indicators were not present during the verified incident.", "evidence_refs": ["thermal-observation"]}
+    ],
+    "limitations": ["Several interventions changed together, so individual necessity is not proven", "Verified on one hardware and display configuration", "Refresh-rate and wallpaper policy preferences require user confirmation"],
+    "rollback_result": "Caches were backed up, display refresh can be restored, and wallpaper pause policy can be reversed."
+  },
+  "evidence_artifacts": [
+    {"id": "gpu-before", "type": "metric", "summary": "Per-engine counters showed material wallpaper video-decode and 3D activity overlapping Codex and Desktop Window Manager during the original stutter.", "source": "redacted local metric summary", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "power-mode-negative", "type": "other", "summary": "Performance mode improved responsiveness but did not identify or remove the overlapping rendering workload.", "source": "local A/B observation", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "thermal-observation", "type": "metric", "summary": "Active hardware and software thermal slowdown indicators were absent during the measurement window.", "source": "redacted local metric summary", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "combined-change", "type": "other", "summary": "Backed-up, reversible display, cache, proxy-inheritance, and wallpaper focus-policy changes were applied as a combined intervention.", "source": "local change record", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "gpu-after", "type": "metric", "summary": "With Codex focused, wallpaper engine activity was no longer meaningful and the original interaction remained smooth in Balanced mode.", "source": "redacted local metric summary", "collected_at": null, "sha256": null, "redaction_status": "reviewed"},
+    {"id": "user-acceptance", "type": "user_acceptance", "summary": "The user confirmed the stutter was resolved without uninstalling dynamic wallpapers.", "source": "user acceptance", "collected_at": null, "sha256": null, "redaction_status": "reviewed"}
+  ],
+  "insights": [
+    {"id": "graphics-threshold-pattern", "type": "diagnostic_pattern", "statement": "When a foreground desktop app stutters only under one power mode, measure per-engine GPU and compositor overlap before concluding that the app itself saturates CPU or GPU.", "evidence_refs": ["gpu-before", "power-mode-negative"], "applicability": ["Chromium desktop apps", "high-refresh displays", "dynamic wallpapers"], "auto_execute": false},
+    {"id": "pause-background-rendering", "type": "intervention_pattern", "statement": "A focus-aware pause policy can preserve a dynamic wallpaper while removing its foreground rendering cost; verify engine activity rather than assuming the policy took effect.", "evidence_refs": ["combined-change", "gpu-after"], "applicability": ["background GPU workloads"], "auto_execute": false},
+    {"id": "combined-intervention-limit", "type": "negative_result", "statement": "A successful bundle of display, cache, proxy, and wallpaper changes does not prove that any one component was independently necessary.", "evidence_refs": ["combined-change", "gpu-after"], "applicability": ["multi-intervention troubleshooting"], "auto_execute": false}
+  ],
+  "risk": {"notes": ["Display and application policy changes require user confirmation and should remain reversible."]},
+  "privacy": {"scope": "public", "redaction_status": "reviewed", "removed_fields": ["user paths", "host-specific hardware identifiers", "raw configuration paths"]},
+  "consent": {"confirmed": true, "preview_digest": null, "confirmed_by": "existing-public-case-migration", "confirmed_at": null},
+  "provenance": {"agent": "Agent Browser case migration", "agent_version": null, "source": "verified local case converted to Resolution Bundle", "authenticated_principal": null}
+}

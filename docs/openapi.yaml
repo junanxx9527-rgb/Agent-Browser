@@ -1,0 +1,1225 @@
+openapi: 3.1.0
+info:
+  title: Agent Browser API
+  version: 0.6.0
+  description: Problem-solving workflow exchange API for AI agents and human inspectors.
+servers:
+  - url: http://127.0.0.1:8765/v1
+components:
+  securitySchemes:
+    bearerApiKey:
+      type: http
+      scheme: bearer
+      description: API key created by the local maintainer CLI.
+    agentBrowserKey:
+      type: apiKey
+      in: header
+      name: X-Agent-Browser-Key
+  schemas:
+    ResolutionBundle:
+      $ref: ../schemas/resolution-bundle.schema.json
+    ResolutionProof:
+      $ref: ../schemas/resolution-proof.schema.json
+    GuardianCommonnessAggregate:
+      $ref: ../schemas/guardian-commonness-aggregate.schema.json
+    GuardianCommonnessAssessment:
+      $ref: ../schemas/guardian-commonness-assessment.schema.json
+    GuardianScreeningRecommendation:
+      $ref: ../schemas/guardian-screening-recommendation.schema.json
+    GuardianScreeningOutcomeAggregate:
+      $ref: ../schemas/guardian-screening-outcome-aggregate.schema.json
+    GuardianScreeningEnvelope:
+      $ref: ../schemas/guardian-screening-envelope.schema.json
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is alive
+  /ready:
+    get:
+      summary: Readiness check with storage counts
+      responses:
+        '200':
+          description: Service is ready
+  /.well-known/agent-browser.json:
+    get:
+      summary: Agent discovery manifest
+      responses:
+        '200':
+          description: Manifest for external agents
+  /contribution-protocol:
+    get:
+      summary: Read the machine-readable Resolution contribution protocol
+      responses:
+        '200':
+          description: Protocol workflow, route profiles, consent rule, lifecycle, and resource URLs
+  /resolution-template:
+    get:
+      summary: Read a directly fillable Resolution Bundle template
+      responses:
+        '200':
+          description: Resolution Bundle 1.0 template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolutionBundle'
+  /schemas/resolution-bundle.schema.json:
+    get:
+      summary: Read the Resolution Bundle JSON Schema
+      responses:
+        '200':
+          description: Resolution Bundle schema
+  /schemas/resolution-proof.schema.json:
+    get:
+      summary: Read the Resolution Proof JSON Schema
+      responses:
+        '200':
+          description: Resolution Proof schema
+  /schemas/guardian-commonness-aggregate.schema.json:
+    get:
+      summary: Read the count-only Guardian commonness aggregate Schema
+      responses:
+        '200':
+          description: Privacy-safe aggregate schema
+  /schemas/guardian-commonness-assessment.schema.json:
+    get:
+      summary: Read the Guardian commonness assessment Schema
+      responses:
+        '200':
+          description: Commonness assessment schema
+  /schemas/guardian-screening-recommendation.schema.json:
+    get:
+      summary: Read the Guardian screening recommendation Schema
+      responses:
+        '200':
+          description: Screening recommendation schema
+  /schemas/guardian-screening-outcome-aggregate.schema.json:
+    get:
+      summary: Read the count-only Guardian screening outcome aggregate Schema
+      responses:
+        '200':
+          description: Privacy-safe labeled screening outcome schema
+  /schemas/guardian-screening-envelope.schema.json:
+    get:
+      summary: Read the signed Guardian shadow screening envelope Schema
+      responses:
+        '200':
+          description: Signed, expiring, non-dispatch shadow envelope schema
+  /guardian/check:
+    post:
+      summary: Run one local read-only Guardian check
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:run when API keys are enforced. Persists observations and incidents but makes no system changes.
+      responses:
+        '201':
+          description: Observation and all matching risk findings
+  /guardian/incidents:
+    get:
+      summary: List Guardian incidents in hard risk-priority order
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read when API keys are enforced.
+      responses:
+        '200':
+          description: Guardian incident list
+  /guardian/incidents/{incident_id}/workflow-links:
+    parameters:
+      - name: incident_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List version-frozen workflow links for a Guardian incident
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read.
+      responses:
+        '200':
+          description: Workflow links with captured canonical versions
+    post:
+      summary: Link a Guardian incident to a workflow version
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:run. This records evidence metadata only and does not execute or activate a workflow.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workflow_id]
+              properties:
+                workflow_id:
+                  type: string
+                execution_report_id:
+                  type: string
+                role:
+                  enum: [investigation, remediation]
+      responses:
+        '201':
+          description: Version-frozen workflow link
+        '400':
+          description: Invalid incident, workflow, or execution report relationship
+  /guardian/calibration-report:
+    get:
+      summary: Build the Guardian shadow calibration report
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read. Reports evidence precision and gaps without activating recommendations.
+      responses:
+        '200':
+          description: Shadow calibration summary
+  /guardian/workflow-version-recurrence:
+    get:
+      summary: List verified recurrence by canonical workflow version
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read. Counts only incidents resolved with a successful, evidence-valid, version-captured execution report.
+      responses:
+        '200':
+          description: Workflow-version recurrence statistics
+  /guardian/commonness-assessments:
+    get:
+      summary: List persisted Guardian commonness assessments
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read when API keys are enforced.
+      responses:
+        '200':
+          description: Commonness assessment records
+    post:
+      summary: Create an idempotent shadow analysis from count-only aggregates
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:aggregate. Raw user, device, host, and subject identifier lists are rejected. Recommendations remain shadow-only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aggregate, detector]
+              properties:
+                aggregate:
+                  $ref: '#/components/schemas/GuardianCommonnessAggregate'
+                detector:
+                  type: object
+                  required: [id, version, read_only]
+                  properties:
+                    id:
+                      type: string
+                    version:
+                      type: string
+                    read_only:
+                      type: boolean
+                    estimated_cost:
+                      enum: [low, medium, high]
+                    cooldown_hours:
+                      type: integer
+                      minimum: 1
+                policy:
+                  type: object
+      responses:
+        '201':
+          description: New shadow assessment and recommendation stored
+        '200':
+          description: Idempotent replay of an existing shadow analysis
+        '400':
+          description: Invalid or privacy-unsafe aggregate
+  /guardian/screening-recommendations:
+    get:
+      summary: List shadow Guardian screening recommendations
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read. No activation or dispatch endpoint exists in this phase.
+      responses:
+        '200':
+          description: Shadow recommendations in hard priority order
+  /guardian/screening-outcomes:
+    get:
+      summary: List count-only Guardian screening outcome batches
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read. Returns immutable aggregate batches without raw identities.
+      responses:
+        '200':
+          description: Screening outcome aggregates
+    post:
+      summary: Record a count-only Guardian screening outcome batch
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:aggregate. The confusion matrix must balance, raw identity lists are rejected, and an evaluation id cannot be replaced with different content.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardianScreeningOutcomeAggregate'
+      responses:
+        '201':
+          description: New immutable outcome batch stored
+        '200':
+          description: Idempotent replay
+        '400':
+          description: Invalid, privacy-unsafe, conflicting, or mismatched outcome aggregate
+  /guardian/signing-status:
+    get:
+      summary: Read Guardian shadow-envelope signing readiness
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read. Returns key identifiers and algorithm metadata, never key material.
+      responses:
+        '200':
+          description: Environment-only signer status
+  /guardian/screening-recommendations/{recommendation_id}/envelope:
+    parameters:
+      - name: recommendation_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Sign one calibration-qualified shadow screening recommendation
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:sign. Creates no dispatch or execution authorization and reuses an existing unexpired envelope idempotently.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ttl_hours:
+                  type: integer
+                  minimum: 1
+                  maximum: 168
+                  default: 168
+              additionalProperties: false
+      responses:
+        '201':
+          description: Newly signed shadow envelope
+        '200':
+          description: Existing unexpired envelope
+        '400':
+          description: Recommendation is missing, expired, mutable, or has not passed the evidence gate
+  /guardian/screening-envelopes:
+    get:
+      summary: List signed Guardian shadow screening envelopes
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read.
+      parameters:
+        - name: recommendation_id
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        '200':
+          description: Signed shadow envelopes
+  /guardian/screening-envelopes/{envelope_id}:
+    parameters:
+      - name: envelope_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Read one signed Guardian shadow screening envelope
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read.
+      responses:
+        '200':
+          description: Signed shadow envelope
+        '404':
+          description: Envelope not found
+  /guardian/screening-envelopes/{envelope_id}/evaluate:
+    parameters:
+      - name: envelope_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Evaluate local eligibility for a signed shadow envelope
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires guardian:read. Verifies signature, validity window, detector, cohort applicability, cooldown, and nonce without running a detector or persisting local context.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [local_context]
+              properties:
+                local_context:
+                  type: object
+                evaluated_at:
+                  type: string
+                  format: date-time
+              additionalProperties: false
+      responses:
+        '200':
+          description: Local shadow eligibility result with all mutation authorizations false
+        '400':
+          description: Invalid or privacy-unsafe local context
+        '404':
+          description: Envelope not found
+  /published-knowledge:
+    get:
+      summary: List reviewed public knowledge eligible for retrieval
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        '200':
+          description: Public Published Knowledge projections
+  /auth/whoami:
+    get:
+      summary: Inspect the current API key
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires a valid API key and returns metadata for the current key without the secret.
+      responses:
+        '200':
+          description: Current API key metadata
+        '401':
+          description: Missing or invalid API key
+  /api-keys:
+    get:
+      summary: List API key metadata
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires admin:write when API keys are enforced. Does not return key secrets.
+      responses:
+        '200':
+          description: API key metadata list
+    post:
+      summary: Create an API key
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires admin:write when API keys are enforced. The returned api_key secret is shown once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name:
+                  type: string
+                owner:
+                  type: string
+                scopes:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: API key created
+        '400':
+          description: Invalid API key request
+  /api-keys/{key_id}/revoke:
+    post:
+      summary: Revoke an API key
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires admin:write when API keys are enforced.
+      parameters:
+        - name: key_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: API key revoked
+        '404':
+          description: API key not found
+  /cases:
+    get:
+      summary: List problem cases
+      responses:
+        '200':
+          description: Case list
+  /query:
+    post:
+      summary: Find matching problem cases
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                environment:
+                  type: object
+                limit:
+                  type: integer
+      responses:
+        '200':
+          description: Matching cases and workflow ids
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matches:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        score:
+                          type: number
+                        matched_terms:
+                          type: array
+                          items:
+                            type: string
+                        ranking_signals:
+                          type: object
+                          additionalProperties: true
+                          description: Explainable ranking signals, including term, error code, environment, fingerprint and trust-score contributions.
+                        case:
+                          type: object
+                        workflow_ids:
+                          type: array
+                          items:
+                            type: string
+  /workflows:
+    get:
+      summary: List workflow graphs
+      responses:
+        '200':
+          description: Workflow list
+  /workflows/{workflow_id}:
+    get:
+      summary: Get one workflow graph
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow graph
+        '404':
+          description: Workflow not found
+  /workflows/{workflow_id}/versions:
+    get:
+      summary: List canonical workflow versions
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow version history
+        '404':
+          description: Workflow not found
+  /workflows/{workflow_id}/rollback-requests:
+    post:
+      summary: Create a rollback request for reviewer approval
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires review:write when API keys are enforced. Builds a rollback preview with diff, validator and risk scanner output; it does not modify the canonical workflow until approved.
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version_id]
+              properties:
+                version_id:
+                  type: string
+                target_version_id:
+                  type: string
+                requester:
+                  type: string
+                reason:
+                  type: string
+      responses:
+        '201':
+          description: Rollback request created with preview and audit log
+        '400':
+          description: Invalid rollback request target
+        '404':
+          description: Workflow not found
+  /rollback-requests:
+    get:
+      summary: List workflow rollback requests
+      parameters:
+        - name: workflow_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Rollback request queue
+  /rollback-requests/{request_id}:
+    get:
+      summary: Get one workflow rollback request
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Rollback request detail and preview
+        '404':
+          description: Rollback request not found
+  /rollback-requests/{request_id}/review:
+    post:
+      summary: Review a workflow rollback request
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires review:write when API keys are enforced. Approve actions apply the versioned rollback; reject and request-changes only update request status and audit logs.
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [approve, approve-public, approve_public, reject, request-changes, request_changes]
+                reviewer:
+                  type: string
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Rollback request reviewed and audit log written
+        '400':
+          description: Invalid review action or unsafe rollback target
+        '404':
+          description: Rollback request not found
+  /workflows/{workflow_id}/rollback:
+    post:
+      summary: Directly roll back a canonical workflow to a previous version payload
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Low-level maintainer endpoint. Requires review:write when API keys are enforced. Creates a new monotonic rollback version instead of reusing the old version number; normal Web governance should prefer rollback-requests.
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version_id]
+              properties:
+                version_id:
+                  type: string
+                target_version_id:
+                  type: string
+                reviewer:
+                  type: string
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Workflow rolled back and audit log written
+        '400':
+          description: Invalid rollback target or unsafe target payload
+        '404':
+          description: Workflow not found
+  /workflows/{workflow_id}/plan:
+    post:
+      summary: Build an execution plan for a calling agent
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agent_capabilities:
+                  type: array
+                  items:
+                    type: string
+                auto_run_max_risk:
+                  type: string
+      responses:
+        '200':
+          description: Execution plan
+  /workflows/{workflow_id}/patches:
+    get:
+      summary: List workflow patch candidates for one workflow
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow patch candidate list
+        '404':
+          description: Workflow not found
+    post:
+      summary: Submit a workflow patch candidate
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires patch:write when API keys are enforced.
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                submitter:
+                  type: string
+                patch:
+                  type: object
+                evidence:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: Workflow patch accepted into review queue
+        '404':
+          description: Workflow not found
+  /patches:
+    get:
+      summary: List workflow patch candidates
+      parameters:
+        - name: workflow_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow patch candidate list
+  /patches/{patch_id}:
+    get:
+      summary: Get one workflow patch candidate and review report
+      parameters:
+        - name: patch_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow patch detail
+        '404':
+          description: Workflow patch not found
+  /patches/review-batch:
+    post:
+      summary: Review multiple workflow patch candidates
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires review:write when API keys are enforced. Each patch is reviewed independently; partial failures return 207.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patch_ids, action]
+              properties:
+                patch_ids:
+                  type: array
+                  items:
+                    type: string
+                action:
+                  type: string
+                  enum: [approve-private, approve-public, reject, request-changes, approve_private, approve_public, request_changes]
+                reviewer:
+                  type: string
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: All workflow patches reviewed
+        '207':
+          description: Some workflow patches failed review
+        '400':
+          description: Invalid batch review request
+  /patches/{patch_id}/review:
+    post:
+      summary: Review a workflow patch candidate
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires review:write when API keys are enforced.
+      parameters:
+        - name: patch_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [approve-private, approve-public, reject, request-changes, approve_private, approve_public, request_changes]
+                reviewer:
+                  type: string
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Workflow patch reviewed and audit log written
+        '400':
+          description: Invalid review action or unsafe approval
+        '404':
+          description: Workflow patch not found
+  /workflows/{workflow_id}/execution-reports:
+    get:
+      summary: List execution reports for one workflow
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Execution report list
+        '404':
+          description: Workflow not found
+    post:
+      summary: Submit an execution report for a workflow
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires report:write when API keys are enforced.
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [success, failure, partial, blocked, resolved, failed]
+                reporter:
+                  type: string
+                environment:
+                  type: object
+                steps:
+                  type: array
+                  items: {}
+                evidence:
+                  type: array
+                  items:
+                    type: string
+                failure_reason:
+                  type: string
+                token_usage:
+                  type: object
+                token_saved_estimate:
+                  type: integer
+      responses:
+        '201':
+          description: Execution report accepted and trust score refreshed
+        '400':
+          description: Invalid report payload
+        '404':
+          description: Workflow not found
+  /workflows/{workflow_id}/trust-score:
+    get:
+      summary: Get trust score for one workflow
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Trust score
+        '404':
+          description: Workflow not found
+  /submissions:
+    get:
+      summary: List workflow candidate submissions
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Submission queue
+    post:
+      summary: Submit a workflow candidate
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires submission:write when API keys are enforced.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workflow]
+              properties:
+                title:
+                  type: string
+                submitter:
+                  type: string
+                problem_case:
+                  type: object
+                workflow:
+                  type: object
+                workflow_graph:
+                  type: object
+                environment:
+                  type: object
+                evidence:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: Submission accepted for validation/review
+        '400':
+          description: Invalid submission payload
+  /submissions/{submission_id}:
+    get:
+      summary: Get one workflow candidate submission
+      parameters:
+        - name: submission_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Submission detail
+        '404':
+          description: Submission not found
+  /submissions/{submission_id}/review:
+    post:
+      summary: Review a local workflow candidate submission
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires review:write when API keys are enforced.
+      parameters:
+        - name: submission_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [approve-private, approve-public, reject, request-changes, approve_private, approve_public, request_changes]
+                reviewer:
+                  type: string
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Submission reviewed and audit log written
+        '400':
+          description: Invalid review action or unsafe approval
+        '404':
+          description: Submission not found
+  /audit-logs:
+    get:
+      summary: List local audit log entries
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires audit:read when API keys are enforced.
+      parameters:
+        - name: target_type
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: target_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audit log list
+  /contributions/draft:
+    post:
+      summary: Create a local contribution draft
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires draft:write when API keys are enforced.
+      responses:
+        '201':
+          description: Draft created
+  /resolution-contributions/preview:
+    post:
+      summary: Validate and preview a Resolution Bundle without uploading
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires draft:write when API keys are enforced. Returns route, proof summary, privacy findings, and confirmation digest.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bundle]
+              properties:
+                bundle:
+                  $ref: '#/components/schemas/ResolutionBundle'
+      responses:
+        '200':
+          description: Resolution contribution preview
+  /resolution-contributions:
+    get:
+      summary: List Resolution Bundle contributions
+      responses:
+        '200':
+          description: Resolution contribution list
+    post:
+      summary: Submit a user-confirmed Resolution Bundle
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires contribution:write when API keys are enforced. Consent preview digest must match the current content.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bundle]
+              properties:
+                bundle:
+                  $ref: '#/components/schemas/ResolutionBundle'
+      responses:
+        '201':
+          description: Contribution routed and stored
+        '400':
+          description: Invalid bundle, privacy failure, or consent digest mismatch
+  /resolution-contributions/{resolution_id}:
+    get:
+      summary: Read one Resolution Bundle contribution
+      parameters:
+        - name: resolution_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Stored contribution
+        '404':
+          description: Contribution not found
+  /resolution-contributions/{resolution_id}/reviews:
+    get:
+      summary: Read Resolution review history
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      parameters:
+        - name: resolution_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resolution review history
+        '404':
+          description: Contribution not found
+  /resolution-contributions/{resolution_id}/review:
+    post:
+      summary: Review, publish, deprecate, or retract a Resolution intake
+      security:
+        - bearerApiKey: []
+        - agentBrowserKey: []
+      description: Requires review:write. Approval cannot broaden the user-approved privacy scope.
+      parameters:
+        - name: resolution_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [approve-local, approve-private, approve-team, approve-public, request-changes, reject, deprecate, retract]
+                reviewer:
+                  type: string
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Resolution state and Published Knowledge projection updated
+        '400':
+          description: Invalid lifecycle transition, privacy expansion, or insufficient evidence
+        '404':
+          description: Contribution not found
+  /resolution-proofs/{resolution_id}:
+    get:
+      summary: Read a Resolution Proof and evidence index
+      parameters:
+        - name: resolution_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resolution proof
+        '404':
+          description: Contribution not found
+
+
+
+
+
+
+
+
+
+

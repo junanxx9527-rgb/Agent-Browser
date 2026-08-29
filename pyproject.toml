@@ -1,0 +1,23 @@
+[project]
+name = "agent-browser"
+version = "0.6.0"
+description = "Open problem-solving infrastructure for AI agents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Agent Browser contributors" }]
+
+[project.scripts]
+agent-browser = "agent_browser.cli:main"
+agent-brokerage = "agent_browser.cli:main"
+agent-browser-mcp = "agent_browser.mcp_server:main"
+agent-brokerage-mcp = "agent_browser.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+
+

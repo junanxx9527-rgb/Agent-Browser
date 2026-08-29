@@ -1,0 +1,191 @@
+{
+  "id": "workflow-win-shellexecuteexw-1223-proxy-7897",
+  "case_id": "case-win-shellexecuteexw-1223-proxy-7897",
+  "title": "Diagnose and fix Codex sandbox helper failure caused by local proxy env",
+  "entry_node_id": "task-root",
+  "version": 1,
+  "visibility": "public",
+  "required_capabilities": ["read_env", "run_commands"],
+  "default_policy": {
+    "auto_run_max_risk": "read_only",
+    "require_confirmation_from": "system_config"
+  },
+  "nodes": [
+    {
+      "id": "task-root",
+      "type": "task",
+      "title": "Fix ShellExecuteExW 1223 sandbox helper failure",
+      "intent": "Determine whether the failure is caused by proxy environment variables being inherited by the sandbox helper backend.",
+      "inputs": ["error_message", "environment_summary"],
+      "commands": [],
+      "expected_evidence": [],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["A diagnostic branch is selected."],
+      "failure_capture": ["Record the original error message."],
+      "privacy_notes": []
+    },
+    {
+      "id": "diagnose-proxy-env",
+      "type": "diagnose",
+      "title": "Read HTTP proxy environment variables",
+      "intent": "Check whether HTTP_PROXY or HTTPS_PROXY points to the local proxy port.",
+      "inputs": [],
+      "commands": ["Get-ChildItem Env:HTTP_PROXY,Env:HTTPS_PROXY,Env:http_proxy,Env:https_proxy -ErrorAction SilentlyContinue"],
+      "expected_evidence": ["HTTP_PROXY=http://127.0.0.1:7897", "HTTPS_PROXY=http://127.0.0.1:7897"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 10,
+      "success_criteria": ["Proxy environment variables are read successfully."],
+      "failure_capture": ["Capture command output and errors."],
+      "privacy_notes": ["Environment values may contain internal proxy addresses."]
+    },
+    {
+      "id": "decision-proxy-7897",
+      "type": "decision",
+      "title": "Proxy points to 127.0.0.1:7897?",
+      "intent": "Choose the proxy-related branch only when the known local proxy signature is present.",
+      "inputs": ["diagnose-proxy-env.output"],
+      "commands": [],
+      "expected_evidence": ["127.0.0.1:7897"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["A true or false branch is selected."],
+      "failure_capture": ["Store proxy env output."],
+      "privacy_notes": []
+    },
+    {
+      "id": "diagnose-port-owner",
+      "type": "diagnose",
+      "title": "Check whether 7897 is owned by Clash Verge / verge-mihomo",
+      "intent": "Confirm the proxy process that owns or relates to the local proxy port.",
+      "inputs": [],
+      "commands": [
+        "Get-NetTCPConnection -LocalPort 7897 -ErrorAction SilentlyContinue",
+        "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like '*mihomo*' -or $_.ProcessName -like '*verge*' }"
+      ],
+      "expected_evidence": ["verge-mihomo", "Clash Verge"],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 15,
+      "success_criteria": ["The local proxy process is identified or ruled out."],
+      "failure_capture": ["Capture process and port command output."],
+      "privacy_notes": ["Process list may reveal local application names."]
+    },
+    {
+      "id": "action-exclude-proxy-env",
+      "type": "action",
+      "title": "Exclude proxy variables from the affected backend",
+      "intent": "Prevent the sandbox helper backend from inheriting HTTP_PROXY and HTTPS_PROXY.",
+      "inputs": ["diagnose-proxy-env.output", "diagnose-port-owner.output"],
+      "commands": [],
+      "expected_evidence": ["New backend config keeps proxy_ports empty."],
+      "risk": "system_config",
+      "requires_user_confirmation": true,
+      "timeout_seconds": 0,
+      "success_criteria": ["Backend reloads without proxy env inheritance."],
+      "failure_capture": ["Capture backend config and setup_marker.json if available."],
+      "privacy_notes": ["Config snapshots must be reviewed before upload."]
+    },
+    {
+      "id": "verify-helper-launch",
+      "type": "verify",
+      "title": "Re-run the previously failing helper operation",
+      "intent": "Verify that ShellExecuteExW 1223 no longer occurs.",
+      "inputs": ["previous_failed_operation"],
+      "commands": [],
+      "expected_evidence": ["No ShellExecuteExW 1223 error."],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 30,
+      "success_criteria": ["The helper launches normally."],
+      "failure_capture": ["Capture fresh error output if failure repeats."],
+      "privacy_notes": []
+    },
+    {
+      "id": "note-other-branch",
+      "type": "note",
+      "title": "Route to non-proxy ShellExecuteExW 1223 branches",
+      "intent": "The known 7897 proxy signature is absent; collect more evidence before changing configuration.",
+      "inputs": [],
+      "commands": [],
+      "expected_evidence": [],
+      "risk": "read_only",
+      "requires_user_confirmation": false,
+      "timeout_seconds": 0,
+      "success_criteria": ["No unsafe fix is attempted."],
+      "failure_capture": ["Record unmatched symptoms."],
+      "privacy_notes": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-root-to-proxy-env",
+      "source_id": "task-root",
+      "target_id": "diagnose-proxy-env",
+      "label": "start diagnostics",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 10,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-proxy-env-to-decision",
+      "source_id": "diagnose-proxy-env",
+      "target_id": "decision-proxy-7897",
+      "label": "inspect output",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 10,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-decision-true",
+      "source_id": "decision-proxy-7897",
+      "target_id": "diagnose-port-owner",
+      "label": "7897 proxy found",
+      "condition_type": "evidence_contains",
+      "condition": {"value": "127.0.0.1:7897"},
+      "priority": 20,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-decision-false",
+      "source_id": "decision-proxy-7897",
+      "target_id": "note-other-branch",
+      "label": "7897 proxy absent",
+      "condition_type": "evidence_contains",
+      "condition": {"value": "not:127.0.0.1:7897"},
+      "priority": 5,
+      "on_failure": true,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-port-owner-to-action",
+      "source_id": "diagnose-port-owner",
+      "target_id": "action-exclude-proxy-env",
+      "label": "proxy ownership confirmed",
+      "condition_type": "evidence_contains",
+      "condition": {"any": ["verge-mihomo", "Clash Verge"]},
+      "priority": 20,
+      "on_failure": false,
+      "owner_user_id": null
+    },
+    {
+      "id": "edge-action-to-verify",
+      "source_id": "action-exclude-proxy-env",
+      "target_id": "verify-helper-launch",
+      "label": "after user-approved config change",
+      "condition_type": "always",
+      "condition": {},
+      "priority": 10,
+      "on_failure": false,
+      "owner_user_id": null
+    }
+  ]
+}
