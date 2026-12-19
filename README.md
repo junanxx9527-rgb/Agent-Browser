@@ -6,6 +6,8 @@
 
 A support agent finds an old fix. Which environment did it work in? Which steps were verified? Agent Brokerage keeps the case, workflow version and execution evidence together so another agent can check before acting.
 
+[Open in Google Colab](https://colab.research.google.com/github/junanxx9527-rgb/Agent-Browser/blob/main/examples/inspect-workflows.ipynb) · [Read the notebook and saved results on GitHub](examples/inspect-workflows.ipynb)
+
 ## Find a workflow locally
 
 Use a writable checkout. The local service uses SQLite and the bundled examples. No model key is required. Leave `AGENT_BROWSER_MCP_BASE_URL` and `AGENT_BROWSER_BASE_URL` unset for local mode.

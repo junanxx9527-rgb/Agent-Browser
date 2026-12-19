@@ -37,6 +37,8 @@ macOS 和 Linux 将环境变量赋值改为 `export PYTHONPATH=src`。MCP 客户
 这个仓库已经推进到可运行的“投稿—审核—发布—检索”闭环 MVP：Resolution Bundle 是不可变投稿信封，只有审核生成的 Published Knowledge 才进入公共检索；新 workflow 审核后进入 canonical registry，execution report 只有通过版本、canonical 节点和证据门禁后才影响可信度。CLI、Python SDK、MCP、HTTP API 和 Web 治理台共享同一协议。
 它仍不是完整的公开多租户生产服务；账号/OAuth、团队级授权、限流、备份监控、独立复现网络和贡献激励仍需继续演进。
 
+[在 Google Colab 打开](https://colab.research.google.com/github/junanxx9527-rgb/Agent-Browser/blob/main/examples/inspect-workflows.ipynb) · [在 GitHub 查看示例与实测输出](examples/inspect-workflows.ipynb)
+
 ## 当前定位
 
 - `Agent Browser`：人类用的轻量 inspector，用来查看 workflow 图谱、可信度、执行报告、候选提交和审核结果。
