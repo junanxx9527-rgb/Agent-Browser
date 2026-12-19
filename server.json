@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.junanxx9527-rgb/agent-brokerage-explorer",
+  "title": "Agent Brokerage Explorer",
+  "description": "Search three Windows troubleshooting examples and inspect workflow steps without executing them.",
+  "repository": {
+    "url": "https://github.com/junanxx9527-rgb/Agent-Browser",
+    "source": "github"
+  },
+  "version": "0.6.1",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/junanxx9527-rgb/Agent-Browser/releases/download/v0.6.1/agent-brokerage-explorer-0.6.1.mcpb",
+      "fileSha256": "5b471bc124f7a4d74ac0039486ea632e08c40e125b388a25114fd6f2a9f147c8",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

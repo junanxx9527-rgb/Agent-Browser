@@ -1,0 +1,36 @@
+name: Register verified Explorer bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  register:
+    if: github.repository == 'junanxx9527-rgb/Agent-Browser' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require an identical build and public release
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build_explorer.py
+          git diff --exit-code -- server.json
+          url=$(jq -r '.packages[0].identifier' server.json)
+          test "$url" = "https://github.com/junanxx9527-rgb/Agent-Browser/releases/download/v0.6.1/agent-brokerage-explorer-0.6.1.mcpb"
+          curl -fsSL --retry 3 "$url" -o "$RUNNER_TEMP/explorer.mcpb"
+          cmp dist/agent-brokerage-explorer-0.6.1.mcpb "$RUNNER_TEMP/explorer.mcpb"
+          python3 -B -m unittest discover -s tests -p test_explorer.py
+      - name: Register with short-lived GitHub OIDC
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/modelcontextprotocol/registry/releases/download/v1.8.40/mcp-publisher_linux_amd64.tar.gz -o publisher.tar.gz
+          echo 'aa4fa3c2c7c29013e332b3d965e149ad77433bfb7d1c929236eca6220462b475  publisher.tar.gz' | sha256sum -c -
+          tar xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
+

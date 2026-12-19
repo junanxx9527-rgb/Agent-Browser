@@ -2,7 +2,17 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**0.6.0 · Python 3.10+ · [MIT](LICENSE)**
+**0.6.1 · Python 3.10+ · [MIT](LICENSE)**
+
+[Download the read-only MCPB](https://github.com/junanxx9527-rgb/Agent-Browser/releases/download/v0.6.1/agent-brokerage-explorer-0.6.1.mcpb) · [Setup](EXPLORER.md) · [Release and checksum](https://github.com/junanxx9527-rgb/Agent-Browser/releases/tag/v0.6.1) · [Feedback](https://github.com/junanxx9527-rgb/Agent-Browser/issues/new)
+
+**Try a case first.** Install the bundle in a compatible client or extract it as a ZIP and run `python -I -B explorer.py --check` with Python 3.10+. No API key required.
+
+> Find cases for “ShellExecuteExW 1223”. Open the first matching workflow and tell me what evidence to check. Do not run any commands.
+
+Explorer exposes three lookup tools backed by a temporary database and three Windows examples. The full server below includes 40 tools with additional write and review capabilities.
+
+## Full server
 
 A support agent finds an old fix. Which environment did it work in? Which steps were verified? Agent Brokerage keeps the case, workflow version and execution evidence together so another agent can check before acting.
 
@@ -41,7 +51,7 @@ Replace the path with the checkout's **src** directory. Use forward slashes on W
 }
 ```
 
-Ask the client to call `list_workflows`, pick an ID and inspect `get_workflow`. The 0.6.0 stdio interface exposes 40 tools, including write and review operations. Start with reads. Review tool permissions, redact logs and confirm the exact preview before sharing a contribution.
+Ask the client to call `list_workflows`, pick an ID and inspect `get_workflow`. The 0.6.1 stdio interface exposes 40 tools, including write and review operations. Start with reads. Review tool permissions, redact logs and confirm the exact preview before sharing a contribution.
 
 ## What can enter search?
 

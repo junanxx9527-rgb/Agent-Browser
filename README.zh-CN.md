@@ -2,7 +2,17 @@
 
 [English](README.md) · **简体中文**
 
-**0.6.0 · Python 3.10+ · [MIT](LICENSE)**
+**0.6.1 · Python 3.10+ · [MIT](LICENSE)**
+
+[下载只读 MCPB](https://github.com/junanxx9527-rgb/Agent-Browser/releases/download/v0.6.1/agent-brokerage-explorer-0.6.1.mcpb) · [接入指南](EXPLORER.md) · [版本与校验值](https://github.com/junanxx9527-rgb/Agent-Browser/releases/tag/v0.6.1) · [反馈](https://github.com/junanxx9527-rgb/Agent-Browser/issues/new)
+
+**第一次体验**　安装到兼容 MCPB 的客户端，或将文件按 ZIP 解压后在解压目录运行 `python -I -B explorer.py --check`。需要 Python 3.10+，无需 API Key。
+
+> 试着问「搜索 ShellExecuteExW 1223，打开匹配的工作流，说明应先核对哪些证据，不要运行命令。」
+
+Explorer 仅开放三个查询工具，使用临时数据库。随附三个 Windows 排障案例，不会自动修复。下文介绍完整的 40 工具服务，含写入与审核能力。
+
+## 完整服务
 
 先从只读查询开始。克隆到可写目录，保持 `AGENT_BROWSER_MCP_BASE_URL` 和 `AGENT_BROWSER_BASE_URL` 未设置，使用本地 SQLite 和随附数据。
 

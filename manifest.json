@@ -1,0 +1,29 @@
+{
+  "manifest_version": "0.3",
+  "name": "agent-brokerage-explorer",
+  "display_name": "Agent Brokerage Explorer",
+  "version": "0.6.1",
+  "description": "Search three Windows troubleshooting examples and inspect workflow steps without executing them.",
+  "author": {"name": "Junan Li", "url": "https://github.com/junanxx9527-rgb"},
+  "license": "MIT",
+  "homepage": "https://github.com/junanxx9527-rgb/Agent-Browser",
+  "support": "https://github.com/junanxx9527-rgb/Agent-Browser/issues",
+  "server": {
+    "type": "python",
+    "entry_point": "explorer.py",
+    "mcp_config": {
+      "command": "python",
+      "args": ["-I", "-B", "${__dirname}/explorer.py"],
+      "platform_overrides": {
+        "darwin": {"command": "python3"},
+        "linux": {"command": "python3"}
+      }
+    }
+  },
+  "compatibility": {"runtimes": {"python": ">=3.10"}},
+  "tools": [
+    {"name":"list_workflows","description":"See available workflow titles and IDs."},
+    {"name":"query_cases","description":"Look up matching cases by error text."},
+    {"name":"get_workflow","description":"Inspect the selected workflow and its evidence requirements."}
+  ]
+}

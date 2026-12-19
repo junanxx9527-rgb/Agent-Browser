@@ -1,6 +1,6 @@
 [project]
 name = "agent-browser"
-version = "0.6.0"
+version = "0.6.1"
 description = "Open problem-solving infrastructure for AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
