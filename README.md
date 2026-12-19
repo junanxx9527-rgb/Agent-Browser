@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Explore three real workflow examples](https://junanxx9527-rgb.github.io/Agent-Browser/#en) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.junanxx9527-rgb%2Fagent-brokerage-explorer/versions/latest)
+
 **0.6.1 · Python 3.10+ · [MIT](LICENSE)**
 
 [Download the read-only MCPB](https://github.com/junanxx9527-rgb/Agent-Browser/releases/download/v0.6.1/agent-brokerage-explorer-0.6.1.mcpb) · [Setup](EXPLORER.md) · [Release and checksum](https://github.com/junanxx9527-rgb/Agent-Browser/releases/tag/v0.6.1) · [Feedback](https://github.com/junanxx9527-rgb/Agent-Browser/issues/new)
@@ -11,6 +13,14 @@
 > Find cases for “ShellExecuteExW 1223”. Open the first matching workflow and tell me what evidence to check. Do not run any commands.
 
 Explorer exposes three lookup tools backed by a temporary database and three Windows examples. The full server below includes 40 tools with additional write and review capabilities.
+
+## Install the triage skill
+
+Compare symptoms with local case cards and identify counterevidence. No server is needed. The skill provides a diagnosis plan and does not perform repairs.
+
+```bash
+npx skills add junanxx9527-rgb/Agent-Browser --skill triage-windows-workflows --project
+```
 
 ## Full server
 

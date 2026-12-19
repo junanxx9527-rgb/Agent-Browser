@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+[直接查看三个排障案例](https://junanxx9527-rgb.github.io/Agent-Browser/#zh) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.junanxx9527-rgb%2Fagent-brokerage-explorer/versions/latest)
+
 **0.6.1 · Python 3.10+ · [MIT](LICENSE)**
 
 [下载只读 MCPB](https://github.com/junanxx9527-rgb/Agent-Browser/releases/download/v0.6.1/agent-brokerage-explorer-0.6.1.mcpb) · [接入指南](EXPLORER.md) · [版本与校验值](https://github.com/junanxx9527-rgb/Agent-Browser/releases/tag/v0.6.1) · [反馈](https://github.com/junanxx9527-rgb/Agent-Browser/issues/new)
@@ -11,6 +13,14 @@
 > 试着问「搜索 ShellExecuteExW 1223，打开匹配的工作流，说明应先核对哪些证据，不要运行命令。」
 
 Explorer 仅开放三个查询工具，使用临时数据库。随附三个 Windows 排障案例，不会自动修复。下文介绍完整的 40 工具服务，含写入与审核能力。
+
+## 安装排障技能
+
+使用内置案例比较症状与反证，无需服务器。它只提供诊断建议，不执行修复。
+
+```bash
+npx skills add junanxx9527-rgb/Agent-Browser --skill triage-windows-workflows --project
+```
 
 ## 完整服务
 
